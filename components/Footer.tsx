@@ -1,6 +1,6 @@
 import React from 'react';
 import { Twitter, Linkedin, Mail } from 'lucide-react';
-import boniAvatar from '../images/boni_avatar.jpg';
+import boniAvatar from '../assets/boni_avatar.jpg';
 
 export const Footer: React.FC = () => {
   return (

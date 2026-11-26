@@ -1,5 +1,5 @@
 import { User, UserRole } from './types';
-import boniAvatar from './images/boni_avatar.jpg';
+import boniAvatar from './assets/boni_avatar.jpg';
 
 export const ADMIN_USER: User = {
   id: 'u-admin',

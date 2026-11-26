@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, Loader2, Mail, Lock, AlertCircle, ArrowRight, KeyRound, ChevronLeft, ShieldAlert } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { User } from '../types';
-import boniAvatar from '../images/boni_avatar.jpg';
+import boniAvatar from '../assets/boni_avatar.jpg';
 
 interface AuthModalProps {
   isOpen: boolean;

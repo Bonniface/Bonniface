@@ -1,7 +1,7 @@
 import React from 'react';
 import { LayoutDashboard, FolderKanban, MessageSquare, PlusCircle, Settings, LogOut, Calendar, ShieldCheck, X, Receipt, CreditCard } from 'lucide-react';
 import { User, UserRole, ViewState } from '../types';
-import boniAvatar from '../images/boni_avatar.jpg';
+import boniAvatar from '../assets/boni_avatar.jpg';
 
 interface SidebarProps {
   user: User;

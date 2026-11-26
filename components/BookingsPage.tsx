@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { User, UserRole, Booking } from '../types';
 import BookingSection from './BookingSection';
-import { Calendar, Clock, User as UserIcon, Plus, X, ArrowLeft, Loader2 } from 'lucide-react';
-import * as api from '../lib/api';
+import { Calendar, Clock, User as UserIcon, Plus, X, ArrowLeft } from 'lucide-react';
 
 interface BookingsPageProps {
   user: User;
@@ -11,17 +10,7 @@ interface BookingsPageProps {
 
 const BookingsPage: React.FC<BookingsPageProps> = ({ user, bookings }) => {
   const [isBookingMode, setIsBookingMode] = useState(false);
-  const [reschedulingId, setReschedulingId] = useState<string | null>(null);
-  const [processingId, setProcessingId] = useState<string | null>(null);
   const isAdmin = user.role === UserRole.ADMIN;
-
-  const handleCancel = async (bookingId: string) => {
-      if (window.confirm('Are you sure you want to cancel this booking?')) {
-          setProcessingId(bookingId);
-          await api.cancelBooking(bookingId);
-          setProcessingId(null);
-      }
-  };
 
   const getStatusStyle = (status: string) => {
     switch (status) {
@@ -45,10 +34,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ user, bookings }) => {
         
         {!isAdmin && (
            <button 
-             onClick={() => {
-                 setIsBookingMode(!isBookingMode);
-                 if (isBookingMode) setReschedulingId(null);
-             }}
+             onClick={() => setIsBookingMode(!isBookingMode)}
              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium shadow-md transition-all ${
                  isBookingMode 
                  ? 'bg-slate-200 text-slate-700 dark:bg-navy-800 dark:text-slate-300' 
@@ -63,15 +49,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ user, bookings }) => {
 
       {isBookingMode ? (
           <div className="bg-slate-50 dark:bg-navy-950/20 rounded-3xl p-4 md:p-8 animate-in fade-in slide-in-from-bottom-4">
-              <BookingSection 
-                  user={user} 
-                  embedded 
-                  rescheduleBookingId={reschedulingId}
-                  onBooked={() => {
-                      setIsBookingMode(false);
-                      setReschedulingId(null);
-                  }} 
-              />
+              <BookingSection user={user} embedded onBooked={() => setIsBookingMode(false)} />
           </div>
       ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -101,22 +79,11 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ user, bookings }) => {
                       </div>
 
                       <div className="flex gap-2 pt-4 border-t border-slate-50 dark:border-navy-800">
-                          <button 
-                              disabled={booking.status === 'Cancelled'}
-                              onClick={() => {
-                                  setReschedulingId(booking.id);
-                                  setIsBookingMode(true);
-                              }} 
-                              className="flex-1 text-xs font-bold py-2 px-3 rounded-lg border border-slate-200 dark:border-navy-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
+                          <button className="flex-1 text-xs font-bold py-2 px-3 rounded-lg border border-slate-200 dark:border-navy-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800 transition-colors">
                               Reschedule
                           </button>
-                          <button 
-                              disabled={processingId === booking.id || booking.status === 'Cancelled'}
-                              onClick={() => handleCancel(booking.id)} 
-                              className="flex-1 text-xs font-bold py-2 px-3 flex justify-center items-center gap-2 rounded-lg border border-transparent text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                              {processingId === booking.id ? <Loader2 size={14} className="animate-spin" /> : 'Cancel'}
+                          <button className="flex-1 text-xs font-bold py-2 px-3 rounded-lg border border-transparent text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors">
+                              Cancel
                           </button>
                       </div>
                   </div>

@@ -16,6 +16,7 @@ import { User, UserRole, ViewState, Project, PaymentMethod, Invoice, ChatSession
 import { Menu } from 'lucide-react';
 import { supabase } from './lib/supabaseClient';
 import * as api from './lib/api';
+import boniAvatar from './assets/boni_avatar.jpg';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null); 
@@ -86,7 +87,7 @@ const App: React.FC = () => {
     let dbUser = await api.fetchUserProfile(id);
     if (!dbUser) {
         const meta = session.user.user_metadata || {};
-        dbUser = { id, email: email || '', name: meta.full_name || email?.split('@')[0] || 'User', role: isAdminEmail ? UserRole.ADMIN : UserRole.CLIENT, avatarUrl: meta.avatar_url || (isAdminEmail ? '/assets/boni_avatar.jpg' : `https://picsum.photos/seed/${id}/200/200`) };
+        dbUser = { id, email: email || '', name: meta.full_name || email?.split('@')[0] || 'User', role: isAdminEmail ? UserRole.ADMIN : UserRole.CLIENT, avatarUrl: meta.avatar_url || (isAdminEmail ? boniAvatar : `https://picsum.photos/seed/${id}/200/200`) };
     }
     if (isAdminEmail && dbUser.role !== UserRole.ADMIN) {
         dbUser.role = UserRole.ADMIN;
