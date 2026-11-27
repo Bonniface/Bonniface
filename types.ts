@@ -42,6 +42,8 @@ export interface ProjectPhase {
   status: 'Pending' | 'In Progress' | 'Completed';
   files: ProjectFile[];
   dependencies?: string[];
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface Project {

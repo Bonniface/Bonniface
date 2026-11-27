@@ -131,32 +131,40 @@ const SecondaryScene = ({ scrollProgress }: { scrollProgress: number }) => {
 // SCENE 3: PROCESS - The "Network"
 const NeuralNetworkScene = ({ scrollProgress }: { scrollProgress: number }) => {
     const groupRef = useRef<THREE.Group>(null);
+    const smoothedVisibilityRef = useRef(0);
   
     useFrame((state) => {
       if(!groupRef.current) return;
       
-      let visibility = 0;
-      if (scrollProgress > 0.55 && scrollProgress < 0.95) {
-          if (scrollProgress < 0.65) visibility = (scrollProgress - 0.55) * 10;
-          else if (scrollProgress > 0.85) visibility = (0.95 - scrollProgress) * 10;
-          else visibility = 1;
+      let targetVisibility = 0;
+      if (scrollProgress > 0.48 && scrollProgress < 0.98) {
+          if (scrollProgress < 0.64) targetVisibility = (scrollProgress - 0.48) / 0.16;
+          else if (scrollProgress > 0.86) targetVisibility = (0.98 - scrollProgress) / 0.12;
+          else targetVisibility = 1;
       }
+
+      smoothedVisibilityRef.current = THREE.MathUtils.lerp(
+        smoothedVisibilityRef.current,
+        targetVisibility,
+        0.035
+      );
+      const visibility = smoothedVisibilityRef.current;
   
-      if (visibility <= 0) {
+      if (visibility <= 0.005) {
           groupRef.current.visible = false;
           return;
       }
       groupRef.current.visible = true;
       
       const t = state.clock.getElapsedTime();
-      groupRef.current.rotation.y = t * 0.08;
+      groupRef.current.rotation.y = t * 0.06;
       
       const { viewport } = state;
       const targetX = viewport.width < 768 ? 0 : viewport.width / 4;
 
-      groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, 0.05);
+      groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, 0.035);
 
-      const pulse = 1 + Math.sin(t * 1.2) * 0.04;
+      const pulse = 1 + Math.sin(t * 0.9) * 0.04;
       groupRef.current.scale.setScalar(visibility * pulse * (viewport.width < 768 ? 0.7 : 1.1));
     });
   

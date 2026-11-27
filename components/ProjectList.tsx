@@ -14,6 +14,8 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
 
   const getStatusColor = (status: ProjectStatus) => {
     switch (status) {
@@ -30,16 +32,15 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
       setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setSortField(field);
-      setSortDirection('desc'); // Default to descending
+      setSortDirection('desc');
     }
     setIsSortMenuOpen(false);
   };
 
   const parseDateValue = (dateStr: string) => {
     if (!dateStr) return 0;
-    // Handle mock data formats and potential relative strings
     const lower = dateStr.toLowerCase();
-    if (lower.includes('ago')) return new Date().getTime(); // Treat "ago" as very recent (approx now) for sorting
+    if (lower.includes('ago')) return new Date().getTime();
     if (lower === 'yesterday') return new Date().getTime() - 86400000;
     
     const parsed = Date.parse(dateStr);
@@ -47,9 +48,13 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
   };
 
   const sortedProjects = useMemo(() => {
-    if (!sortField) return projects;
+    const filtered = statusFilter === 'ALL'
+      ? projects
+      : projects.filter((p) => p.status === statusFilter);
 
-    return [...projects].sort((a, b) => {
+    if (!sortField) return filtered;
+
+    return [...filtered].sort((a, b) => {
       let valA: number = 0;
       let valB: number = 0;
 
@@ -72,11 +77,11 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [projects, sortField, sortDirection]);
+  }, [projects, sortField, sortDirection, statusFilter]);
 
   return (
     <div className="p-4 lg:p-8 max-w-7xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8">
-      {/* Header with Sort Controls */}
+      {/* Header with Sort & Filter Controls */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 lg:mb-8 gap-4 sm:gap-0 pl-12 lg:pl-0">
         <div>
           <h2 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white mb-2">Projects</h2>
@@ -87,7 +92,8 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
             {/* Sort Dropdown */}
             <div className="relative">
                 <button 
-                  onClick={() => setIsSortMenuOpen(!isSortMenuOpen)}
+                  type="button"
+                  onClick={() => { setIsSortMenuOpen(!isSortMenuOpen); setIsFilterMenuOpen(false); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg border shadow-sm transition-colors w-full sm:w-auto justify-center ${
                       sortField 
                       ? 'bg-blue-50 dark:bg-cobalt-500/10 text-blue-600 dark:text-cobalt-400 border-blue-200 dark:border-cobalt-500/30' 
@@ -117,6 +123,7 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
                              ].map((opt) => (
                                  <button 
                                     key={opt.id}
+                                    type="button"
                                     onClick={() => handleSort(opt.id as SortField)}
                                     className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
                                         sortField === opt.id 
@@ -140,6 +147,7 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
                              {sortField && (
                                  <div className="pt-2 mt-2 border-t border-slate-100 dark:border-navy-800">
                                      <button 
+                                        type="button"
                                         onClick={() => { setSortField(null); setIsSortMenuOpen(false); }}
                                         className="w-full text-center py-2 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
                                      >
@@ -153,10 +161,44 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
                 )}
             </div>
 
-            <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-navy-800 text-slate-600 dark:text-slate-300 rounded-lg hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-navy-700 shadow-sm transition-colors w-full sm:w-auto justify-center">
-              <Filter size={16} />
-              <span>Filter</span>
-            </button>
+            {/* Filter Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => { setIsFilterMenuOpen(!isFilterMenuOpen); setIsSortMenuOpen(false); }}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg border shadow-sm transition-colors w-full sm:w-auto justify-center ${
+                  statusFilter !== 'ALL'
+                    ? 'bg-blue-50 dark:bg-cobalt-500/10 text-blue-600 dark:text-cobalt-400 border-blue-200 dark:border-cobalt-500/30'
+                    : 'bg-white dark:bg-navy-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-navy-700 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Filter size={16} />
+                <span>{statusFilter === 'ALL' ? 'Filter' : statusFilter}</span>
+              </button>
+
+              {isFilterMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setIsFilterMenuOpen(false)}></div>
+                  <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-navy-900 rounded-xl shadow-xl border border-slate-200 dark:border-navy-800 z-20 p-2 space-y-1">
+                    {(['ALL', ...Object.values(ProjectStatus)] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => { setStatusFilter(status); setIsFilterMenuOpen(false); }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
+                          statusFilter === status
+                            ? 'bg-blue-50 dark:bg-cobalt-500/10 text-blue-600 dark:text-cobalt-400'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
+                        }`}
+                      >
+                        <span>{status === 'ALL' ? 'All Statuses' : status}</span>
+                        {statusFilter === status && <Check size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
         </div>
       </div>
 

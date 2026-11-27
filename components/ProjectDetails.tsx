@@ -1,9 +1,13 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Project, ProjectStatus, UserRole, ProjectPhase, ProjectFile, User } from '../types';
-import { ArrowLeft, CheckCircle2, Circle, Clock, FileText, Download, Upload, Calendar, Loader2, Save, Plus, Trash2, GripVertical, X, Cloud, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Clock, FileText, Download, Upload, Calendar, Loader2, Save, Plus, Trash2, GripVertical, X, Cloud, Image as ImageIcon, FileSpreadsheet, ChevronDown, Check } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
+
+const ReorderGroup = Reorder.Group as React.ComponentType<any>;
 import * as api from '../lib/api';
 import { Footer } from './Footer';
+import ProjectGanttChart from './ProjectGanttChart';
+import { exportProjectAsCSV, exportProjectAsPDF } from '../lib/exportProject';
 
 interface ProjectDetailsProps {
   project: Project;
@@ -19,6 +23,7 @@ interface PhaseItemProps {
     isUploading: boolean;
     uploadProgress: { current: number; total: number };
     isAdmin: boolean;
+    isSelected?: boolean;
     onUpdate: (id: string, field: keyof ProjectPhase, value: any) => void;
     onDelete: (id: string) => void;
     onUploadModeToggle: (id: string | null) => void;
@@ -33,7 +38,8 @@ const PhaseItem: React.FC<PhaseItemProps> = ({
     activePhaseId, 
     isUploading, 
     uploadProgress,
-    isAdmin, 
+    isAdmin,
+    isSelected,
     onUpdate, 
     onDelete, 
     onUploadModeToggle,
@@ -108,6 +114,8 @@ const PhaseItem: React.FC<PhaseItemProps> = ({
             <div className={`flex-1 rounded-xl p-5 border transition-all duration-200 ${
                 isEditing 
                 ? 'bg-white dark:bg-navy-900 border-dashed border-blue-300 dark:border-blue-700/50 shadow-md ring-1 ring-blue-50 dark:ring-blue-900/20' 
+                : isSelected
+                ? 'bg-blue-50/70 dark:bg-cobalt-900/15 border-blue-400 dark:border-cobalt-500 shadow-md ring-2 ring-blue-500/20'
                 : 'bg-slate-50 dark:bg-navy-950/50 border-slate-100 dark:border-navy-800 hover:border-blue-200 dark:hover:border-navy-700'
             }`}>
             {isEditing ? (
@@ -276,9 +284,57 @@ const PhaseItem: React.FC<PhaseItemProps> = ({
 const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, onBack }) => {
   const [currentProject, setCurrentProject] = useState<Project>(project);
   const [activePhaseId, setActivePhaseId] = useState<string | null>(null);
+  const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
   const [isEditing, setIsEditing] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<'pdf' | 'csv' | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCurrentProject(project);
+  }, [project]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const handleExport = (format: 'pdf' | 'csv') => {
+    setIsExportMenuOpen(false);
+    if (format === 'pdf') {
+      exportProjectAsPDF(currentProject);
+    } else {
+      exportProjectAsCSV(currentProject);
+    }
+    setExportFeedback(format);
+    window.setTimeout(() => {
+      setExportFeedback((prev) => (prev === format ? null : prev));
+    }, 2200);
+  };
+
+  const handleSelectPhaseFromGantt = (phaseId: string) => {
+    setSelectedPhaseId(phaseId);
+    const el = document.getElementById(phaseId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
   
   // Ref for file input element inside PhaseItem
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -340,7 +396,6 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
 
       } catch (error) {
           console.error('Batch Upload failed', error);
-          alert('Some files failed to upload. Please check the console or try again.');
       } finally {
           setIsUploading(false);
           setActivePhaseId(null); // Close dropzone on finish
@@ -357,7 +412,6 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
   };
 
   const handleFileDrop = (event: React.DragEvent, phaseId: string) => {
-      // Ensure we are dropping onto the active phase
       if (phaseId !== activePhaseId) return;
       
       const files = event.dataTransfer.files;
@@ -371,7 +425,6 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
   };
 
   const handlePhaseUpdate = async (phaseId: string, field: keyof ProjectPhase, value: any) => {
-    // Optimistic Update
     setCurrentProject(prev => {
       const updatedPhases = prev.phases?.map(p => {
         if (p.id === phaseId) {
@@ -382,16 +435,15 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
       return { ...prev, phases: updatedPhases };
     });
 
-    // API Call
     await api.updateProjectPhase(phaseId, { [field]: value });
   };
 
   const handleReorderPhases = (newPhases: ProjectPhase[]) => {
-      // Reorder logic handled by Framer Motion locally
       setCurrentProject(prev => ({
           ...prev,
           phases: newPhases
       }));
+      api.reorderProjectPhases(currentProject.id, newPhases.map(p => p.id));
   };
 
   const handleAddPhase = async () => {
@@ -404,27 +456,21 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
       dependencies: []
     };
 
-    // Optimistic
     setCurrentProject(prev => ({
       ...prev,
       phases: [...(prev.phases || []), newPhase]
     }));
 
-    // API
     await api.createProjectPhase(newPhase, currentProject.id);
   };
 
   const handleDeletePhase = async (phaseId: string) => {
-    if (window.confirm('Are you sure you want to delete this phase?')) {
-        // Optimistic
-        setCurrentProject(prev => ({
-            ...prev,
-            phases: prev.phases?.filter(p => p.id !== phaseId)
-        }));
+    setCurrentProject(prev => ({
+        ...prev,
+        phases: prev.phases?.filter(p => p.id !== phaseId)
+    }));
 
-        // API
-        await api.deleteProjectPhase(phaseId);
-    }
+    await api.deleteProjectPhase(phaseId);
   };
 
   return (
@@ -459,10 +505,76 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                     )}
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <span className={`px-4 py-2 rounded-full text-sm font-semibold ${getStatusColor(currentProject.status)}`}>
                     {currentProject.status}
                     </span>
+
+                    {/* Export Report Dropdown */}
+                    <div className="relative" ref={exportMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                        className="px-4 py-2 rounded-lg text-sm font-medium bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-navy-800 shadow-sm transition-all flex items-center gap-2"
+                      >
+                        {exportFeedback ? (
+                          <>
+                            <Check size={16} className="text-emerald-500" />
+                            <span>Exported {exportFeedback.toUpperCase()}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Download size={16} />
+                            <span>Export Report</span>
+                            <ChevronDown
+                              size={14}
+                              className={`transition-transform duration-200 ${isExportMenuOpen ? 'rotate-180' : ''}`}
+                            />
+                          </>
+                        )}
+                      </button>
+
+                      {isExportMenuOpen && (
+                        <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 rounded-xl shadow-xl py-1.5 z-50">
+                          <button
+                            type="button"
+                            onClick={() => handleExport('pdf')}
+                            className="w-full px-3.5 py-2.5 text-left flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-navy-800 transition-colors"
+                          >
+                            <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 mt-0.5">
+                              <FileText size={16} />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                                Export as PDF
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                Formatted executive report
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleExport('csv')}
+                            className="w-full px-3.5 py-2.5 text-left flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-navy-800 transition-colors"
+                          >
+                            <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mt-0.5">
+                              <FileSpreadsheet size={16} />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                                Export as CSV
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                Phases & deliverables table
+                              </div>
+                            </div>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     {isAdmin && (
                     <button 
                         onClick={toggleEditMode}
@@ -486,6 +598,13 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                 </div>
             </div>
 
+            <ProjectGanttChart
+                project={currentProject}
+                phases={currentProject.phases || []}
+                selectedPhaseId={selectedPhaseId}
+                onSelectPhase={handleSelectPhaseFromGantt}
+            />
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
                 <div className="bg-white dark:bg-navy-900 rounded-2xl p-6 border border-slate-200 dark:border-navy-800 shadow-sm">
@@ -498,7 +617,7 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                         )}
                     </div>
                     
-                    <Reorder.Group 
+                    <ReorderGroup 
                         axis="y"
                         values={currentProject.phases || []}
                         onReorder={handleReorderPhases}
@@ -515,6 +634,7 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                                 isUploading={isUploading}
                                 uploadProgress={uploadProgress}
                                 isAdmin={isAdmin}
+                                isSelected={selectedPhaseId === phase.id}
                                 onUpdate={handlePhaseUpdate}
                                 onDelete={handleDeletePhase}
                                 onUploadModeToggle={handleUploadModeToggle}
@@ -528,7 +648,7 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                         No phases defined for this project yet.
                         </div>
                     )}
-                    </Reorder.Group>
+                    </ReorderGroup>
 
                     {isEditing && (
                         <div className="relative pl-12 animate-in fade-in slide-in-from-bottom-2 mt-8">

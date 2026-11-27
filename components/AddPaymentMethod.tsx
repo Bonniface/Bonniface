@@ -1,6 +1,16 @@
 import React, { useState } from 'react';
 import { ViewState, PaymentMethod } from '../types';
-import { CreditCard, Lock, ChevronLeft, Check, Loader2, AlertCircle } from 'lucide-react';
+import {
+  CreditCard,
+  Lock,
+  ChevronLeft,
+  Check,
+  Loader2,
+  AlertCircle,
+  Smartphone,
+  Building2,
+  Coins,
+} from 'lucide-react';
 import * as api from '../lib/api';
 
 interface AddPaymentMethodProps {
@@ -9,49 +19,74 @@ interface AddPaymentMethodProps {
   userId: string;
 }
 
-const AddPaymentMethod: React.FC<AddPaymentMethodProps> = ({ onNavigate, onSave, userId }) => {
+type MethodKind = 'MTN MoMo' | 'Telecel Cash' | 'CBG Bank' | 'Binance Pay' | 'VISA';
+
+const AddPaymentMethod: React.FC<AddPaymentMethodProps> = ({
+  onNavigate,
+  onSave,
+  userId,
+}) => {
+  const [methodKind, setMethodKind] = useState<MethodKind>('MTN MoMo');
   const [isSaved, setIsSaved] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  const [cardNumber, setCardNumber] = useState('');
+
+  const [accountNumber, setAccountNumber] = useState('');
   const [expiry, setExpiry] = useState('');
-  const [cvc, setCvc] = useState('');
+  const [holderName, setHolderName] = useState('');
+
+  const isCard = methodKind === 'VISA';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
-    
-    try {
-        const newMethod: Omit<PaymentMethod, 'id'> = {
-            last4: cardNumber.slice(-4) || '0000',
-            brand: 'VISA', // Simple mock detection
-            expiry: expiry,
-            isDefault: false
-        };
 
-        const savedMethod = await api.createPaymentMethod(newMethod, userId);
-        
-        if (savedMethod) {
-            if (onSave) onSave(savedMethod);
-            setIsSaved(true);
-            setTimeout(() => {
-                onNavigate('BILLING');
-            }, 1500);
-        } else {
-            setError("Failed to save card. Please try again.");
-        }
-    } catch (err) {
-        setError("An unexpected error occurred.");
-    } finally {
+    try {
+      const digits = accountNumber.replace(/\D/g, '');
+      if (digits.length < 4) {
+        setError('Please enter at least the last 4 digits of your number or ID.');
         setIsLoading(false);
+        return;
+      }
+
+      const newMethod: Omit<PaymentMethod, 'id'> = {
+        last4: digits.slice(-4),
+        brand: methodKind,
+        expiry: isCard ? expiry.trim() : 'N/A',
+        isDefault: false,
+      };
+
+      const savedMethod = await api.createPaymentMethod(newMethod, userId);
+
+      if (savedMethod) {
+        if (onSave) onSave(savedMethod);
+        setIsSaved(true);
+        setTimeout(() => {
+          onNavigate('BILLING');
+        }, 1400);
+      } else {
+        setError('Failed to save payment method. Please check your details.');
+      }
+    } catch {
+      setError('An unexpected error occurred.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
+  const methodOptions: { kind: MethodKind; label: string; icon: React.ReactNode }[] = [
+    { kind: 'MTN MoMo', label: 'MTN MoMo', icon: <Smartphone size={16} /> },
+    { kind: 'Telecel Cash', label: 'Telecel Cash', icon: <Smartphone size={16} /> },
+    { kind: 'CBG Bank', label: 'CBG Bank', icon: <Building2 size={16} /> },
+    { kind: 'Binance Pay', label: 'Binance Pay', icon: <Coins size={16} /> },
+    { kind: 'VISA', label: 'Card', icon: <CreditCard size={16} /> },
+  ];
+
   return (
     <div className="p-4 lg:p-8 max-w-2xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8 flex flex-col">
-      <button 
+      <button
+        type="button"
         onClick={() => onNavigate('BILLING')}
         className="flex items-center gap-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white mb-6 w-fit transition-colors"
       >
@@ -60,14 +95,18 @@ const AddPaymentMethod: React.FC<AddPaymentMethodProps> = ({ onNavigate, onSave,
       </button>
 
       <div className="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-navy-800 p-8 shadow-sm">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Add Payment Method</h2>
-        <p className="text-slate-500 dark:text-slate-400 mb-8">Enter your credit card details to securely save your payment info.</p>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
+          Add Payment Method
+        </h2>
+        <p className="text-slate-500 dark:text-slate-400 mb-6">
+          Save your preferred Mobile Money wallet, CBG bank account, Binance Pay ID, or card for faster billing.
+        </p>
 
         {error && (
-            <div className="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2 text-red-500 text-sm">
-                <AlertCircle size={16} />
-                {error}
-            </div>
+          <div className="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2 text-red-500 text-sm">
+            <AlertCircle size={16} />
+            {error}
+          </div>
         )}
 
         {isSaved ? (
@@ -75,89 +114,124 @@ const AddPaymentMethod: React.FC<AddPaymentMethodProps> = ({ onNavigate, onSave,
             <div className="w-20 h-20 bg-emerald-100 dark:bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-500 mb-6">
               <Check size={40} />
             </div>
-            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Card Added Successfully</h3>
-            <p className="text-slate-500 dark:text-slate-400">Redirecting back to billing...</p>
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
+              {methodKind} Saved
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400">
+              Redirecting back to billing...
+            </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Card Number</label>
-              <div className="relative">
-                <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                <input 
-                  type="text" 
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                  placeholder="0000 0000 0000 0000" 
-                  className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:border-cobalt-500 transition-colors"
-                  required
-                  maxLength={19}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Expiry Date</label>
-                <input 
-                  type="text" 
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
-                  placeholder="MM/YY" 
-                  className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white px-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:border-cobalt-500 transition-colors"
-                  required
-                  maxLength={5}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">CVC</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                  <input 
-                    type="text" 
-                    value={cvc}
-                    onChange={(e) => setCvc(e.target.value)}
-                    placeholder="123" 
-                    className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:border-cobalt-500 transition-colors"
-                    required
-                    maxLength={3}
-                  />
-                </div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                Payment Channel
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {methodOptions.map((opt) => (
+                  <button
+                    key={opt.kind}
+                    type="button"
+                    onClick={() => setMethodKind(opt.kind)}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                      methodKind === opt.kind
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-slate-50 dark:bg-navy-950 border-slate-200 dark:border-navy-700 text-slate-700 dark:text-slate-300 hover:border-blue-400'
+                    }`}
+                  >
+                    {opt.icon}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Cardholder Name</label>
-              <input 
-                type="text" 
-                placeholder="e.g. Sarah Johnson" 
-                className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white px-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:border-cobalt-500 transition-colors"
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                {methodKind === 'Binance Pay'
+                  ? 'Your Binance Pay ID'
+                  : methodKind === 'CBG Bank'
+                  ? 'Account Number'
+                  : isCard
+                  ? 'Card Number'
+                  : 'Mobile Money Number'}
+              </label>
+              <input
+                type="text"
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                placeholder={
+                  methodKind === 'Binance Pay'
+                    ? 'e.g. 38912926'
+                    : methodKind === 'CBG Bank'
+                    ? 'e.g. 0909862600001'
+                    : isCard
+                    ? '0000 0000 0000 0000'
+                    : 'e.g. 0531514705'
+                }
+                className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white px-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+                required
+                maxLength={24}
+              />
+            </div>
+
+            {isCard && (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  Expiry Date
+                </label>
+                <input
+                  type="text"
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                  placeholder="MM/YY"
+                  className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white px-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+                  required
+                  maxLength={5}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                Account / Wallet Holder Name
+              </label>
+              <input
+                type="text"
+                value={holderName}
+                onChange={(e) => setHolderName(e.target.value)}
+                placeholder="e.g. Alex Rivera"
+                className="w-full bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-white px-4 py-3 rounded-xl border border-slate-200 dark:border-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
                 required
               />
             </div>
 
             <div className="flex gap-4 pt-2">
-                <button 
-                    type="button"
-                    onClick={() => onNavigate('BILLING')}
-                    disabled={isLoading}
-                    className="flex-1 bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 font-semibold py-3 rounded-xl hover:bg-slate-200 dark:hover:bg-navy-700 transition-colors disabled:opacity-50"
-                >
-                    Cancel
-                </button>
-                <button 
-                    type="submit"
-                    disabled={isLoading}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
-                >
-                    {isLoading ? <Loader2 className="animate-spin" size={20} /> : <Lock size={18} />}
-                    {isLoading ? 'Saving...' : 'Save Card'}
-                </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('BILLING')}
+                disabled={isLoading}
+                className="flex-1 bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 font-semibold py-3 rounded-xl hover:bg-slate-200 dark:hover:bg-navy-700 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+              >
+                {isLoading ? (
+                  <Loader2 className="animate-spin" size={20} />
+                ) : (
+                  <Lock size={18} />
+                )}
+                {isLoading ? 'Saving...' : 'Save Method'}
+              </button>
             </div>
-            
+
             <p className="text-center text-xs text-slate-400 flex items-center justify-center gap-1">
-                <Lock size={12} />
-                <span>Your payment information is encrypted and secure.</span>
+              <Lock size={12} />
+              <span>Only the last 4 digits and channel label are stored in your profile.</span>
             </p>
           </form>
         )}

@@ -16,8 +16,52 @@ interface DashboardProps {
 const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavigate, isDarkMode, toggleTheme, onProjectClick, onToggleAI }) => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareSearchQuery, setShareSearchQuery] = useState('');
+  const [dashboardSearch, setDashboardSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
 
   const isAdmin = user.role === UserRole.ADMIN;
+
+  const visibleProjects = useMemo(() => {
+    const q = dashboardSearch.trim().toLowerCase();
+    return projects.filter((p) => {
+      const matchesStatus =
+        statusFilter === 'ALL'
+          ? true
+          : statusFilter === 'ACTIVE'
+          ? p.status === ProjectStatus.IN_PROGRESS || p.status === ProjectStatus.PENDING
+          : p.status === ProjectStatus.COMPLETED || p.status === ProjectStatus.PAID;
+      const matchesQuery =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.clientName.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.serviceType.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [projects, dashboardSearch, statusFilter]);
+
+  const handleExportCsv = () => {
+    const header = ['Project ID', 'Title', 'Client', 'Service Type', 'Budget (USD)', 'Status', 'Deadline'];
+    const rows = visibleProjects.map((p) => [
+      p.id,
+      `"${p.title.replace(/"/g, '""')}"`,
+      `"${p.clientName.replace(/"/g, '""')}"`,
+      `"${p.serviceType}"`,
+      String(p.budget),
+      p.status,
+      p.deadline,
+    ]);
+    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bonniface-projects-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
   
   // Calculate dynamic stats
   const stats = useMemo(() => {
@@ -28,7 +72,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
             .reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
           
           const activeProjects = projects.filter(p => p.status === ProjectStatus.IN_PROGRESS || p.status === ProjectStatus.PENDING).length;
-          const pendingTasks = projects.filter(p => p.status === ProjectStatus.PENDING).length; // Simplified proxy for tasks
+          const pendingTasks = projects.filter(p => p.status === ProjectStatus.PENDING).length;
 
           return [
             { label: "TOTAL REVENUE", value: `$${totalRevenue.toLocaleString()}`, trend: "Lifetime earnings", icon: Wallet, color: "text-emerald-500", bg: "bg-emerald-100 dark:bg-emerald-500/20", trendColor: "text-emerald-500" },
@@ -39,7 +83,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
       } else {
           // Client Stats
           const totalSpent = invoices
-            .filter(inv => inv.status === 'Paid' && inv.clientName === user.name)
+            .filter(inv => inv.status === 'Paid')
             .reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
           
           const myActiveProjects = projects.filter(p => (p.status === ProjectStatus.IN_PROGRESS || p.status === ProjectStatus.PENDING)).length;
@@ -51,7 +95,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
               { label: "PENDING ACTIONS", value: pendingInvoices.toString(), trend: "Invoices to pay", icon: ClipboardList, color: "text-amber-500", bg: "bg-amber-100 dark:bg-amber-500/20", trendColor: "text-amber-500" },
           ];
       }
-  }, [projects, invoices, isAdmin, user.name]);
+  }, [projects, invoices, isAdmin]);
 
   // Filter projects for the Share Progress modal
   const filteredModalProjects = projects.filter(p => 
@@ -89,28 +133,35 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
           <div className="relative w-full max-w-xs hidden md:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input 
-              type="text" 
-              placeholder="Search..." 
+              type="text"
+              value={dashboardSearch}
+              onChange={(e) => setDashboardSearch(e.target.value)}
+              placeholder="Search projects..." 
+              aria-label="Search projects"
               className="w-64 bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-slate-200 pl-10 pr-4 py-2.5 rounded-full border-none focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-colors"
             />
           </div>
-          <button className="md:hidden text-slate-500 dark:text-slate-400">
-            <Search size={22} />
-          </button>
           
-          <button className="relative text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+          <button 
+            type="button"
+            onClick={() => onNavigate('MESSAGES')}
+            aria-label="Open messages and alerts"
+            className="relative text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+          >
             <Bell size={22} />
             <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white dark:border-navy-900"></span>
           </button>
 
           <button 
+            type="button"
             onClick={toggleTheme}
+            aria-label="Toggle color theme"
             className="w-10 h-10 rounded-full bg-orange-100 dark:bg-navy-800 flex items-center justify-center text-orange-500 dark:text-blue-400 transition-colors"
           >
             {isDarkMode ? <Moon size={20} /> : <Sun size={20} />}
           </button>
 
-          <img src={user.avatarUrl} alt="Profile" className="w-10 h-10 rounded-full border-2 border-slate-200 dark:border-navy-700 hidden sm:block" />
+          <img src={user.avatarUrl} alt={user.name} className="w-10 h-10 rounded-full border-2 border-slate-200 dark:border-navy-700 hidden sm:block object-cover" />
         </div>
       </header>
 
@@ -126,15 +177,27 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
             <div className="flex gap-3 w-full md:w-auto">
               {isAdmin && (
                 <div className="bg-white dark:bg-navy-900 rounded-lg p-1 border border-slate-200 dark:border-navy-700 flex text-sm font-medium overflow-x-auto no-scrollbar">
-                  <button className="px-3 lg:px-4 py-1.5 rounded-md bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-white shadow-sm whitespace-nowrap">All</button>
-                  <button className="px-3 lg:px-4 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">Active</button>
-                  <button className="px-3 lg:px-4 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap">Completed</button>
+                  {(['ALL', 'ACTIVE', 'COMPLETED'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setStatusFilter(tab)}
+                      className={`px-3 lg:px-4 py-1.5 rounded-md whitespace-nowrap transition-colors ${
+                        statusFilter === tab
+                          ? 'bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {tab === 'ALL' ? 'All' : tab === 'ACTIVE' ? 'Active' : 'Completed'}
+                    </button>
+                  ))}
                 </div>
               )}
               
               {/* Conditional Action Button */}
               {isAdmin ? (
                 <button 
+                  type="button"
                   onClick={() => setIsShareModalOpen(true)}
                   className="bg-blue-600 hover:bg-blue-700 dark:bg-cobalt-600 dark:hover:bg-cobalt-500 text-white px-4 lg:px-5 py-2 rounded-lg font-medium shadow-md transition-colors flex items-center gap-2 whitespace-nowrap"
                 >
@@ -143,6 +206,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                 </button>
               ) : (
                 <button 
+                  type="button"
                   onClick={() => onNavigate('NEW_PROJECT')}
                   className="bg-blue-600 hover:bg-blue-700 dark:bg-cobalt-600 dark:hover:bg-cobalt-500 text-white px-4 lg:px-5 py-2 rounded-lg font-medium shadow-md transition-colors flex items-center gap-2 whitespace-nowrap"
                 >
@@ -182,7 +246,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                         <p className="text-xs text-slate-500 dark:text-slate-400">Manage all incoming projects assigned to you</p>
                     </div>
                 </div>
-                <button className="text-blue-600 dark:text-cobalt-400 text-sm font-medium hover:underline flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="text-blue-600 dark:text-cobalt-400 text-sm font-medium hover:underline flex items-center gap-1"
+                >
                   Export CSV <span className="text-lg">↓</span>
                 </button>
               </div>
@@ -200,7 +268,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
-                    {projects.length > 0 ? projects.map((project) => (
+                    {visibleProjects.length > 0 ? visibleProjects.map((project) => (
                       <tr 
                         key={project.id} 
                         onClick={() => onProjectClick(project)}
@@ -217,7 +285,6 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                               </div>
                               <div>
                                  <div className="text-sm font-medium text-slate-900 dark:text-slate-200">{project.clientName}</div>
-                                 <div className="text-xs text-slate-500 dark:text-slate-500">contact@client.com</div>
                               </div>
                            </div>
                         </td>
@@ -240,10 +307,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                         </td>
                         <td className="px-6 py-4 text-right whitespace-nowrap">
                            <div className="flex items-center justify-end gap-2">
-                              <button className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
+                              <button type="button" onClick={(e) => { e.stopPropagation(); onProjectClick(project); }} aria-label={`Edit ${project.title}`} className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
                                  <Edit2 size={16} />
                               </button>
-                              <button className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
+                              <button type="button" onClick={(e) => { e.stopPropagation(); onProjectClick(project); }} aria-label={`View ${project.title} details`} className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
                                  <FileText size={16} />
                               </button>
                            </div>
@@ -252,7 +319,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                     )) : (
                         <tr>
                             <td colSpan={6} className="p-8 text-center text-slate-500 dark:text-slate-400">
-                                No projects assigned yet.
+                                No matching projects found.
                             </td>
                         </tr>
                     )}
@@ -265,7 +332,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
             <div className="bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-navy-800 shadow-sm overflow-hidden transition-colors duration-300">
               <div className="p-6 border-b border-slate-200 dark:border-navy-800 flex justify-between items-center">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Recent Projects</h3>
-                <button className="text-blue-600 dark:text-cobalt-400 text-sm font-medium hover:underline flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="text-blue-600 dark:text-cobalt-400 text-sm font-medium hover:underline flex items-center gap-1"
+                >
                   Export CSV <span className="text-lg">↓</span>
                 </button>
               </div>
@@ -282,7 +353,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
-                    {projects.length > 0 ? projects.map((project) => (
+                    {visibleProjects.length > 0 ? visibleProjects.map((project) => (
                       <tr 
                         key={project.id} 
                         onClick={() => onProjectClick(project)}
@@ -311,10 +382,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                         </td>
                         <td className="px-6 py-4 text-right whitespace-nowrap">
                            <div className="flex items-center justify-end gap-2">
-                              <button className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
-                                 <Edit2 size={16} />
-                              </button>
-                              <button className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
+                              <button type="button" onClick={(e) => { e.stopPropagation(); onProjectClick(project); }} aria-label={`Open ${project.title}`} className="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-cobalt-400 transition-colors">
                                  <FileText size={16} />
                               </button>
                            </div>
@@ -343,22 +411,29 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
                       <p className="text-slate-300 mb-6 text-sm leading-relaxed max-w-xs">
                           Schedule a consultation call with our experts to discuss your next big idea.
                       </p>
-                      <button className="w-full bg-slate-700/50 hover:bg-slate-700 border border-slate-600 text-white py-3 rounded-xl text-sm font-medium transition-colors backdrop-blur-sm">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('BOOKINGS')}
+                        className="w-full bg-slate-700/50 hover:bg-slate-700 border border-slate-600 text-white py-3 rounded-xl text-sm font-medium transition-colors backdrop-blur-sm"
+                      >
                           Schedule Call
                       </button>
                   </div>
-                  {/* Decorative Elements */}
                   <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl"></div>
               </div>
 
               {/* Quick Upload Card */}
-              <div className="bg-white dark:bg-navy-900 border border-dashed border-slate-300 dark:border-navy-700 rounded-2xl p-6 lg:p-8 flex flex-col items-center justify-center text-center hover:bg-slate-50 dark:hover:bg-navy-800/50 transition-colors cursor-pointer group">
+              <button
+                type="button"
+                onClick={() => onNavigate('NEW_PROJECT')}
+                className="bg-white dark:bg-navy-900 border border-dashed border-slate-300 dark:border-navy-700 rounded-2xl p-6 lg:p-8 flex flex-col items-center justify-center text-center hover:bg-slate-50 dark:hover:bg-navy-800/50 transition-colors cursor-pointer group w-full"
+              >
                   <div className="w-12 h-12 bg-blue-50 dark:bg-navy-800 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-500 mb-4 group-hover:scale-110 group-hover:text-blue-500 transition-all">
                       <UploadCloud size={24} />
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Quick Upload</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Drop project files here to add them to your vault</p>
-              </div>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Start a new project brief and attach specs</p>
+              </button>
             </div>
           )}
 
