@@ -350,8 +350,8 @@ const BookingsPage: React.FC<BookingsPageProps> = ({
   };
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8 transition-colors duration-300 space-y-8">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pl-12 lg:pl-0">
+    <div className="p-4 lg:p-8 max-w-7xl mx-auto w-full h-full overflow-y-auto pt-4 lg:pt-8 transition-colors duration-300 space-y-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white mb-2">
             {isBookingMode ? 'Schedule Strategy Session' : 'Bookings & Google Calendar'}

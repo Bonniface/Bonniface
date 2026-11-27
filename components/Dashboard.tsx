@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { User, UserRole, Project, ProjectStatus, Invoice } from '../types';
-import { Search, Bell, Moon, Sun, Wallet, Rocket, ClipboardList, Heart, Edit2, FileText, TrendingDown, MessageCircle, UploadCloud, Sparkles, Share2, X, ChevronRight, Users } from 'lucide-react';
+import { Search, Wallet, Rocket, ClipboardList, Heart, Edit2, FileText, TrendingDown, MessageCircle, UploadCloud, Sparkles, Share2, X, ChevronRight, Users } from 'lucide-react';
 
 interface DashboardProps {
   user: User;
@@ -121,50 +121,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
   };
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-slate-50 dark:bg-navy-950 transition-colors duration-300 relative">
-      
-      {/* Top Header */}
-      <header className="h-20 bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-800 flex items-center justify-between px-4 lg:px-8 shrink-0 transition-colors duration-300">
-        <div className="flex items-center gap-4 pl-12 lg:pl-0">
-          <h2 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white truncate">Dashboard</h2>
-        </div>
-        
-        <div className="flex items-center gap-3 lg:gap-6">
-          <div className="relative w-full max-w-xs hidden md:block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text"
-              value={dashboardSearch}
-              onChange={(e) => setDashboardSearch(e.target.value)}
-              placeholder="Search projects..." 
-              aria-label="Search projects"
-              className="w-64 bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-slate-200 pl-10 pr-4 py-2.5 rounded-full border-none focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-colors"
-            />
-          </div>
-          
-          <button 
-            type="button"
-            onClick={() => onNavigate('MESSAGES')}
-            aria-label="Open messages and alerts"
-            className="relative text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-          >
-            <Bell size={22} />
-            <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white dark:border-navy-900"></span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-            className="w-10 h-10 rounded-full bg-orange-100 dark:bg-navy-800 flex items-center justify-center text-orange-500 dark:text-blue-400 transition-colors"
-          >
-            {isDarkMode ? <Moon size={20} /> : <Sun size={20} />}
-          </button>
-
-          <img src={user.avatarUrl} alt={user.name} className="w-10 h-10 rounded-full border-2 border-slate-200 dark:border-navy-700 hidden sm:block object-cover" />
-        </div>
-      </header>
-
+    <div className="flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-navy-950 transition-colors duration-300 relative">
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-4 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-8 pb-20">
@@ -174,7 +131,18 @@ const Dashboard: React.FC<DashboardProps> = ({ user, projects, invoices, onNavig
             <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base">
               {isAdmin ? 'Manage and track all ongoing consulting projects.' : 'Welcome back! Here is an overview of your projects.'}
             </p>
-            <div className="flex gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+              <div className="relative flex-1 sm:flex-initial">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="text"
+                  value={dashboardSearch}
+                  onChange={(e) => setDashboardSearch(e.target.value)}
+                  placeholder="Filter projects..."
+                  aria-label="Filter dashboard projects"
+                  className="w-full sm:w-48 bg-white dark:bg-navy-900 text-slate-900 dark:text-slate-200 pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-navy-700 focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-colors"
+                />
+              </div>
               {isAdmin && (
                 <div className="bg-white dark:bg-navy-900 rounded-lg p-1 border border-slate-200 dark:border-navy-700 flex text-sm font-medium overflow-x-auto no-scrollbar">
                   {(['ALL', 'ACTIVE', 'COMPLETED'] as const).map((tab) => (

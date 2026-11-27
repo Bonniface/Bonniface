@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User } from '../types';
+import { User, UserRole } from '../types';
 import {
   User as UserIcon,
   Bell,
@@ -10,6 +10,8 @@ import {
   Check,
   Database,
   AlertCircle,
+  Mail,
+  Send,
 } from 'lucide-react';
 import * as api from '../lib/api';
 
@@ -33,6 +35,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [dailyDigestOptIn, setDailyDigestOptIn] = useState<boolean>(
+    user.dailyDigestOptIn !== false
+  );
+  const [isUpdatingDigestPref, setIsUpdatingDigestPref] = useState(false);
+  const [isRunningDigests, setIsRunningDigests] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -43,7 +50,53 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     if (savedCurrency) {
       setCurrency(savedCurrency);
     }
-  }, []);
+    setDailyDigestOptIn(user.dailyDigestOptIn !== false);
+  }, [user.dailyDigestOptIn]);
+
+  const handleToggleDailyDigest = async () => {
+    const nextValue = !dailyDigestOptIn;
+    setDailyDigestOptIn(nextValue);
+    setIsUpdatingDigestPref(true);
+    setStatusMessage(null);
+    const ok = await api.updateUserProfile(user.id, {
+      dailyDigestOptIn: nextValue,
+    });
+    setIsUpdatingDigestPref(false);
+    if (ok) {
+      if (onRefresh) onRefresh();
+      setStatusMessage({
+        type: 'success',
+        text: nextValue
+          ? 'Daily Project Summary digest emails enabled.'
+          : 'Daily Project Summary digest emails paused for your account.',
+      });
+    } else {
+      setDailyDigestOptIn(!nextValue);
+      setStatusMessage({
+        type: 'error',
+        text: 'Failed to update daily digest preference.',
+      });
+    }
+  };
+
+  const handleRunAllDigests = async () => {
+    setIsRunningDigests(true);
+    setStatusMessage(null);
+    try {
+      const res = await api.runAllDailyDigests();
+      setStatusMessage({
+        type: 'success',
+        text: `Checked ${res.checkedProjects} active project(s); dispatched ${res.dispatchedProjects} digest(s) (${res.totalEmailsSent} email(s) sent).`,
+      });
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        text: 'Failed to run scheduled daily project digests.',
+      });
+    } finally {
+      setIsRunningDigests(false);
+    }
+  };
 
   const handleSaveProfile = async () => {
     setIsSaving(true);
@@ -101,7 +154,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   ];
 
   return (
-    <div className="p-4 lg:p-8 max-w-5xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8">
+    <div className="p-4 lg:p-8 max-w-5xl mx-auto w-full h-full overflow-y-auto pt-4 lg:pt-8">
       <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">
         Settings
       </h2>
@@ -269,6 +322,66 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white border-b border-slate-100 dark:border-navy-800 pb-4">
                 Notification Preferences
               </h3>
+
+              {/* Persisted Daily Project Summary Digest Preference */}
+              <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-cobalt-900/15 border border-blue-200 dark:border-cobalt-700/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-xl bg-blue-600 text-white mt-0.5 shrink-0">
+                    <Mail size={18} />
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-slate-900 dark:text-white text-sm">
+                      Daily Project Summary Digest (React Email &amp; Resend)
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                      Receive a daily summary email with recent project activity, uploaded deliverables, messages, and pending tasks.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dailyDigestOptIn}
+                  disabled={isUpdatingDigestPref}
+                  onClick={handleToggleDailyDigest}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    dailyDigestOptIn ? 'bg-blue-600' : 'bg-slate-300 dark:bg-navy-700'
+                  }`}
+                >
+                  <span
+                    className={`${
+                      dailyDigestOptIn ? 'translate-x-6' : 'translate-x-1'
+                    } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+                  />
+                </button>
+              </div>
+
+              {user.role === UserRole.ADMIN && (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Dispatch Due Daily Digests
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Trigger daily summary emails immediately for all active projects whose scheduled UTC window is due.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isRunningDigests}
+                    onClick={handleRunAllDigests}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-2 shrink-0 disabled:opacity-60 transition-colors"
+                  >
+                    {isRunningDigests ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Send size={14} />
+                    )}
+                    <span>{isRunningDigests ? 'Running...' : 'Run Daily Digests'}</span>
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-4">
                 {[
                   'Email me when a project is updated',

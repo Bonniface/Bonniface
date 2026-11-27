@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@google/genai": "latest",
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.3.1",
     "@react-three/drei": "9.99.0",
     "@react-three/fiber": "8.15.16",
     "@types/express": "^5.0.6",

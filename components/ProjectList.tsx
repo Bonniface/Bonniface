@@ -80,9 +80,9 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, onProjectClick }) =
   }, [projects, sortField, sortDirection, statusFilter]);
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8">
+    <div className="p-4 lg:p-8 max-w-7xl mx-auto w-full h-full overflow-y-auto pt-4 lg:pt-8">
       {/* Header with Sort & Filter Controls */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 lg:mb-8 gap-4 sm:gap-0 pl-12 lg:pl-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 lg:mb-8 gap-4 sm:gap-0">
         <div>
           <h2 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white mb-2">Projects</h2>
           <p className="text-sm lg:text-base text-slate-500 dark:text-slate-400">Manage your AI and Data Science initiatives.</p>

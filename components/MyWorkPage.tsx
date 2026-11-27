@@ -1,11 +1,25 @@
-import React from 'react';
-import { ArrowLeft, ExternalLink, Github, ChevronDown } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, ExternalLink, Github, ChevronDown, BookOpen } from 'lucide-react';
+import { DnaSequencesCaseStudyPage } from './DnaSequencesCaseStudyPage';
+import { GprCaseStudyPage } from './GprCaseStudyPage';
 
 interface MyWorkPageProps {
   onBack: () => void;
 }
 
-const projects = [
+interface PortfolioProject {
+  id: number;
+  title: string;
+  subtitle: string;
+  img: string;
+  link: string;
+  github: string;
+  sourceLabel?: string;
+  caseStudyKey?: 'dna' | 'gpr';
+  lightBackdrop?: boolean;
+}
+
+const projects: PortfolioProject[] = [
   {
     id: 1,
     title: 'Behavior Detection',
@@ -27,11 +41,25 @@ const projects = [
     title: 'DNA Sequences as NLP',
     subtitle: 'Exploiting Deep Learning Algorithms',
     img: 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?q=80&w=2070&auto=format&fit=crop',
-    link: 'https://github.com/bonniface',
-    github: 'https://github.com/bonniface',
+    link: '/dna-sequences-nlp.html',
+    github:
+      'https://github.com/Bonniface/DNA-sequences-performs-as-natural-language-processing-by-exploiting-deep-learning-algorithm',
+    caseStudyKey: 'dna',
   },
   {
     id: 4,
+    title: 'Geopolitical Risk (GPR) Index',
+    subtitle: 'Quantifying Global Uncertainty (1985–2025)',
+    img: '/assets/aistudio/1774178631416_d6227cb3.jfif',
+    link: '/geopolitical-risk-index.html',
+    github:
+      'https://colab.research.google.com/drive/1tRVECAQNPvQRFfsgt_gPSgq77C4P1rHK?usp=sharing',
+    sourceLabel: 'Colab Notebook',
+    caseStudyKey: 'gpr',
+    lightBackdrop: true,
+  },
+  {
+    id: 5,
     title: 'Roldzif',
     subtitle: 'Medical Logistics Mobile App',
     img: 'https://images.unsplash.com/photo-1576091160550-2187580018f7?q=80&w=2070&auto=format&fit=crop',
@@ -41,6 +69,16 @@ const projects = [
 ];
 
 export const MyWorkPage: React.FC<MyWorkPageProps> = ({ onBack }) => {
+  const [activeCaseStudy, setActiveCaseStudy] = useState<'dna' | 'gpr' | null>(null);
+
+  if (activeCaseStudy === 'dna') {
+    return <DnaSequencesCaseStudyPage onBack={() => setActiveCaseStudy(null)} />;
+  }
+
+  if (activeCaseStudy === 'gpr') {
+    return <GprCaseStudyPage onBack={() => setActiveCaseStudy(null)} />;
+  }
+
   return (
     <div className="h-screen w-full overflow-y-scroll snap-y snap-mandatory bg-navy-950 scroll-smooth">
       {/* Header */}
@@ -73,7 +111,7 @@ export const MyWorkPage: React.FC<MyWorkPageProps> = ({ onBack }) => {
               alt={project.title}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-black/40" />
+            <div className={project.lightBackdrop ? 'absolute inset-0 bg-slate-950/75' : 'absolute inset-0 bg-black/40'} />
             <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-transparent to-navy-950/30" />
           </div>
 
@@ -87,21 +125,31 @@ export const MyWorkPage: React.FC<MyWorkPageProps> = ({ onBack }) => {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-in fade-in duration-1000 delay-300">
-              <a
-                href={project.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold flex items-center justify-center gap-2 transition-all hover:scale-105 shadow-xl shadow-blue-900/50"
-              >
-                View Project <ExternalLink size={18} />
-              </a>
+              {project.caseStudyKey ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveCaseStudy(project.caseStudyKey!)}
+                  className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold flex items-center justify-center gap-2 transition-all hover:scale-105 shadow-xl shadow-blue-900/50"
+                >
+                  View Project <BookOpen size={18} />
+                </button>
+              ) : (
+                <a
+                  href={project.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold flex items-center justify-center gap-2 transition-all hover:scale-105 shadow-xl shadow-blue-900/50"
+                >
+                  View Project <ExternalLink size={18} />
+                </a>
+              )}
               <a
                 href={project.github}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-8 py-3 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/20 rounded-full font-bold flex items-center justify-center gap-2 transition-all hover:scale-105"
               >
-                Source Code <Github size={18} />
+                {project.sourceLabel || 'Source Code'} <Github size={18} />
               </a>
             </div>
           </div>

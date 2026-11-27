@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geopolitical Risk (GPR) Index (1985–2025) | Quantifying Global Uncertainty</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: #0b1120;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding-bottom: 4rem;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 9, 14, 0.95);
+      padding: 1rem 0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+    .tag { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red); }
+    .btn {
+      display: inline-block;
+      padding: 0.5rem 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--panel);
+    }
+    .btn-primary { background: #dc2626; border-color: #dc2626; font-weight: 600; }
+    .hero { padding: 3.5rem 0 2.5rem; border-bottom: 1px solid var(--border); }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin: 0.75rem 0 1rem; }
+    h2 { font-size: 1.5rem; margin: 2.5rem 0 1rem; }
+    p.lead { color: #cbd5e1; font-size: 1.08rem; max-width: 780px; }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-top: 1.5rem;
+    }
+    .card { padding: 1.5rem; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .card h3 { font-size: 1.05rem; margin-bottom: 0.5rem; color: #fff; }
+    .card p { font-size: 0.9rem; color: var(--muted); }
+    .fig-wrap { border: 1px solid var(--border); background: var(--panel); margin: 2rem 0; }
+    .fig-head { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.75rem; color: var(--muted); }
+    .fig-body { background: #fff; padding: 1rem; text-align: center; }
+    .fig-body img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    pre {
+      background: #050810;
+      border: 1px solid var(--border);
+      padding: 1.25rem;
+      overflow-x: auto;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      margin: 1rem 0 2rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <div class="mono tag">Geopolitical Risk (GPR) Index · Econometric Analysis (1985–2025)</div>
+      <div style="display:flex; gap:0.75rem;">
+        <a class="btn" href="/">Back to Portfolio</a>
+        <a class="btn btn-primary" href="https://colab.research.google.com/drive/1tRVECAQNPvQRFfsgt_gPSgq77C4P1rHK?usp=sharing" target="_blank" rel="noopener noreferrer">Open Colab Notebook</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="mono tag">Time-Series Econometrics · Threats vs. Acts</div>
+      <h1>Can we actually quantify global &ldquo;uncertainty&rdquo;?</h1>
+      <p class="lead">
+        Geopolitical risk isn&apos;t just a headline—it&apos;s a data point that moves markets.
+        Analyzing Matteo Iacoviello&apos;s Geopolitical Risk (GPR) Index from 1985 through 2025 shows how
+        &ldquo;Threats&rdquo; (rhetoric) translate into &ldquo;Acts&rdquo; (real-world events) and drive import flows and market volatility.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. The &ldquo;Regime Shift&rdquo;</h3>
+          <p>The post-9/11 era remains a historical outlier where realized Acts significantly outpaced Threats for years.</p>
+        </div>
+        <div class="card">
+          <h3>2. The 2020s Volatility</h3>
+          <p>Unlike previous decades, the Russia–Ukraine conflict kept the Threat level (red line) at a sustained elevated floor into 2025.</p>
+        </div>
+        <div class="card">
+          <h3>3. Signal vs. Noise</h3>
+          <p>Daily raw GPRD (14,931 rows) is noisy, whereas monthly smoothed averages uncover structural trends moving risk premiums.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Facet Grid Comparison: Geopolitical Threats &amp; Acts (1990–2025)</h2>
+      <div class="fig-wrap">
+        <div class="fig-head mono">FIGURE 4 RECREATION · GRIDSPEC(2, 3) · RED = GPR THREATS · BLACK = GPR ACTS</div>
+        <div class="fig-body">
+          <img src="/assets/aistudio/1774178631416_d6227cb3.jfif" alt="Geopolitical Threats and Acts 1990-2025 Facet Grid" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Vertical Daily Raw Timeline &amp; Shock Annotations (1985–2025)</h2>
+      <div class="fig-wrap">
+        <div class="fig-head mono">FIGURE 2 · DAILY GPRD SCATTER + MONTHLY AVERAGE + 40+ HISTORICAL SPIKES</div>
+        <div class="fig-body">
+          <img src="/assets/aistudio/1774178634347_3cd7ef34.jfif" alt="Figure 2 Daily Geopolitical Risk timeline from 1985 to 2026" style="max-width: 580px;" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Selected Notebook Pipeline Code (Python)</h2>
+      <pre><code>import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+# Direct ingestion from Matteo Iacoviello's GPR repository
+daily_url = "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls"
+monthly_url = "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls"
+df_daily = pd.read_excel(daily_url)
+df_monthly = pd.read_excel(monthly_url)
+
+# 95th percentile shock extraction on master_df
+threshold = df['GPR_ACT_SHOCK'].quantile(0.95)
+gpr_events = df[df['GPR_ACT_SHOCK'] &gt; threshold].copy()</code></pre>
+    </section>
+  </main>
+</body>
+</html>

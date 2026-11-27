@@ -84,7 +84,7 @@ const AddPaymentMethod: React.FC<AddPaymentMethodProps> = ({
   ];
 
   return (
-    <div className="p-4 lg:p-8 max-w-2xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8 flex flex-col">
+    <div className="p-4 lg:p-8 max-w-2xl mx-auto w-full h-full overflow-y-auto pt-4 lg:pt-8 flex flex-col">
       <button
         type="button"
         onClick={() => onNavigate('BILLING')}

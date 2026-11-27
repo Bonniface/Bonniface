@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type React from 'react';
 import { and, count, eq, gte, lt } from 'drizzle-orm';
 import { Resend } from 'resend';
 import { db } from '../db/index.ts';
@@ -117,6 +118,7 @@ export async function sendEmailNotification(params: {
   subject: string;
   text: string;
   html?: string;
+  react?: React.ReactElement;
   replyTo?: string;
   templateName?: string;
 }): Promise<{ sent: boolean; provider: string; emailId?: string }> {
@@ -131,7 +133,7 @@ export async function sendEmailNotification(params: {
     process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
     'kalongboniface97@gmail.com';
 
-  // 1. Resend Free Plan (3,000/month, 100/day cap, React Email HTML + plain text)
+  // 1. Resend Free Plan (3,000/month, 100/day cap, React Email + plain text)
   if (resendKey) {
     const usage = await getResendUsageCounts();
     if (
@@ -140,14 +142,23 @@ export async function sendEmailNotification(params: {
     ) {
       try {
         const resend = new Resend(resendKey);
-        const { data, error } = await resend.emails.send({
-          from: emailFrom,
-          to: [params.to],
-          replyTo,
-          subject: params.subject,
-          text: params.text,
-          ...(params.html ? { html: params.html } : {}),
-        });
+        const { data, error } = params.react
+          ? await resend.emails.send({
+              from: emailFrom,
+              to: [params.to],
+              replyTo,
+              subject: params.subject,
+              text: params.text,
+              react: params.react,
+            })
+          : await resend.emails.send({
+              from: emailFrom,
+              to: [params.to],
+              replyTo,
+              subject: params.subject,
+              text: params.text,
+              ...(params.html ? { html: params.html } : {}),
+            });
 
         if (!error && data?.id) {
           await pruneExpiredEmailLogs();

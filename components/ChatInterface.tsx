@@ -23,15 +23,17 @@ interface ChatInterfaceProps {
   sessions: ChatSession[];
   currentUser: User;
   onRefresh?: () => void;
+  focusedSession?: { id: string; nonce: number } | null;
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
   sessions,
   currentUser,
   onRefresh,
+  focusedSession,
 }) => {
   const [activeSessionId, setActiveSessionId] = useState<string>(
-    sessions[0]?.id || ''
+    focusedSession?.id || sessions[0]?.id || ''
   );
   const [newMessage, setNewMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,6 +56,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setActiveSessionId(sessions[0].id);
     }
   }, [sessions, activeSessionId]);
+
+  useEffect(() => {
+    if (focusedSession?.id) {
+      setActiveSessionId(focusedSession.id);
+      setShowMobileChat(true);
+    }
+  }, [focusedSession]);
 
   const filteredSessions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -212,7 +221,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   if (!activeSession && sessions.length === 0) {
     return (
-      <div className="h-screen flex items-center justify-center text-slate-500 bg-slate-50 dark:bg-navy-950 p-4">
+      <div className="h-full flex items-center justify-center text-slate-500 bg-slate-50 dark:bg-navy-950 p-4">
         <div className="text-center p-6 max-w-sm">
           <div className="w-16 h-16 bg-blue-50 dark:bg-navy-900 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-500 dark:text-blue-400">
             <MessageSquarePlus size={32} />
@@ -254,7 +263,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }
 
   return (
-    <div className="h-screen flex bg-slate-50 dark:bg-navy-950 pt-16 lg:pt-4 pb-4 pr-4 pl-4 lg:pl-0 transition-colors duration-300">
+    <div className="h-full flex bg-slate-50 dark:bg-navy-950 pt-4 pb-4 px-4 lg:pl-0 transition-colors duration-300">
       {/* Sidebar List */}
       <div
         className={`${
@@ -263,7 +272,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       >
         <div className="p-5 border-b border-slate-200 dark:border-navy-800 flex justify-between items-center">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white pl-8 lg:pl-0">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               Messages
             </h2>
           </div>

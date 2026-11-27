@@ -24,6 +24,7 @@ export interface User {
   email: string;
   role: UserRole;
   avatarUrl: string;
+  dailyDigestOptIn?: boolean;
 }
 
 export interface ProjectFile {

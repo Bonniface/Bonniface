@@ -12,6 +12,7 @@ import AIAssistant from './components/AIAssistant';
 import LandingPage from './components/LandingPage';
 import BookingsPage from './components/BookingsPage';
 import { MyWorkPage } from './components/MyWorkPage';
+import GlobalSearch from './components/GlobalSearch';
 import {
   User,
   UserRole,
@@ -22,10 +23,23 @@ import {
   ChatSession,
   Booking,
 } from './types';
-import { Menu } from 'lucide-react';
+import { Bell, Menu, Moon, Sun } from 'lucide-react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './src/lib/firebase';
 import * as api from './lib/api';
+
+const VIEW_TITLES: Record<ViewState, string> = {
+  OVERVIEW: 'Dashboard',
+  PROJECTS: 'Projects',
+  PROJECT_DETAILS: 'Project Details',
+  MESSAGES: 'Messages',
+  BOOKINGS: 'Bookings',
+  NEW_PROJECT: 'Start New Project',
+  INVOICES: 'Invoices',
+  BILLING: 'Billing & Invoices',
+  ADD_PAYMENT_METHOD: 'Add Payment Method',
+  SETTINGS: 'Settings',
+};
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -33,6 +47,14 @@ const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [focusedInvoice, setFocusedInvoice] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
+  const [focusedChatSession, setFocusedChatSession] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
   const [isAIOpen, setIsAIOpen] = useState(false);
 
   const [projects, setProjects] = useState<Project[]>([]);
@@ -171,6 +193,8 @@ const App: React.FC = () => {
           <ProjectDetails
             project={selectedProject}
             currentUser={currentUser}
+            chatSessions={chatSessions}
+            onOpenMessages={() => setCurrentView('MESSAGES')}
             onBack={() => setCurrentView('PROJECTS')}
           />
         );
@@ -179,6 +203,7 @@ const App: React.FC = () => {
           <ChatInterface
             sessions={chatSessions}
             currentUser={currentUser}
+            focusedSession={focusedChatSession}
             onRefresh={() => loadData(currentUser)}
           />
         );
@@ -208,6 +233,7 @@ const App: React.FC = () => {
             user={currentUser}
             invoices={invoices}
             paymentMethods={paymentMethods}
+            focusedInvoice={focusedInvoice}
             onNavigate={setCurrentView}
             onInvoicePaid={() => {
               loadData(currentUser);
@@ -287,6 +313,11 @@ const App: React.FC = () => {
     );
   }
 
+  const unreadMessagesCount = chatSessions.reduce(
+    (sum, s) => sum + (s.unreadCount || 0),
+    0
+  );
+
   return (
     <div className="flex bg-slate-50 dark:bg-navy-950 min-h-screen font-sans transition-colors duration-300">
       <Sidebar
@@ -297,16 +328,85 @@ const App: React.FC = () => {
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
-      <button
-        type="button"
-        onClick={() => setIsMobileMenuOpen(true)}
-        aria-label="Open navigation menu"
-        className="lg:hidden fixed top-4 left-4 z-40 p-2.5 bg-white dark:bg-navy-800 text-slate-700 dark:text-white rounded-xl shadow-lg border border-slate-200 dark:border-navy-700"
-      >
-        <Menu size={20} />
-      </button>
-      <main className="flex-1 lg:ml-64 w-full relative bg-slate-50 dark:bg-navy-950">
-        {renderContent()}
+      <main className="flex-1 lg:ml-64 w-full min-w-0 h-screen flex flex-col overflow-hidden relative bg-slate-50 dark:bg-navy-950">
+        {currentUser && (
+          <header className="h-16 lg:h-20 bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-800 flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0 z-30 transition-colors duration-300">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden p-2 bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-white rounded-xl border border-slate-200 dark:border-navy-700 shrink-0"
+              >
+                <Menu size={18} />
+              </button>
+              <h1 className="text-lg lg:text-2xl font-bold text-slate-900 dark:text-white truncate">
+                {VIEW_TITLES[currentView] || 'Portal'}
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2.5 sm:gap-4 lg:gap-5 flex-1 justify-end min-w-0">
+              <GlobalSearch
+                projects={projects}
+                invoices={invoices}
+                chatSessions={chatSessions}
+                isAdmin={currentUser.role === UserRole.ADMIN}
+                onSelectProject={(project) => {
+                  setSelectedProject(project);
+                  setCurrentView('PROJECT_DETAILS');
+                }}
+                onSelectInvoice={(invoice) => {
+                  setFocusedInvoice({ id: invoice.id, nonce: Date.now() });
+                  setCurrentView(
+                    currentUser.role === UserRole.ADMIN ? 'INVOICES' : 'BILLING'
+                  );
+                }}
+                onSelectChatSession={(session) => {
+                  setFocusedChatSession({ id: session.id, nonce: Date.now() });
+                  setCurrentView('MESSAGES');
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={() => setCurrentView('MESSAGES')}
+                aria-label="Open messages and alerts"
+                className="relative p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0"
+              >
+                <Bell size={20} />
+                {unreadMessagesCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white dark:border-navy-900" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle color theme"
+                className="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-orange-100 dark:bg-navy-800 flex items-center justify-center text-orange-500 dark:text-blue-400 transition-colors shrink-0"
+              >
+                {isDarkMode ? <Moon size={18} /> : <Sun size={18} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCurrentView('SETTINGS')}
+                aria-label="Open account settings"
+                className="hidden sm:block shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  className="w-9 h-9 lg:w-10 lg:h-10 rounded-full border-2 border-slate-200 dark:border-navy-700 object-cover"
+                />
+              </button>
+            </div>
+          </header>
+        )}
+
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {renderContent()}
+        </div>
       </main>
       {currentUser && (
         <AIAssistant

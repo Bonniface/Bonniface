@@ -18,6 +18,7 @@ export const users = pgTable('users', {
   avatarUrl: text('avatar_url'),
   displayCurrency: text('display_currency').default('USD'),
   bio: text('bio'),
+  dailyDigestOptIn: boolean('daily_digest_opt_in').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow(),
 });
 
@@ -199,6 +200,21 @@ export const emailLogs = pgTable('email_logs', {
   status: text('status').notNull().default('sent'),
   lastEvent: text('last_event'),
   createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// Project Summary Daily Digest Settings & Stakeholder Recipients
+export const projectDigestConfigs = pgTable('project_digest_configs', {
+  id: serial('id').primaryKey(),
+  projectId: text('project_id')
+    .references(() => projects.id, { onDelete: 'cascade' })
+    .notNull()
+    .unique(),
+  enabled: boolean('enabled').notNull().default(true),
+  stakeholderEmails: text('stakeholder_emails').notNull().default(''),
+  sendHourUtc: integer('send_hour_utc').notNull().default(8),
+  lastSentDate: text('last_sent_date'),
+  lastSentAt: timestamp('last_sent_at'),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 

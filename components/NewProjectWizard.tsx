@@ -94,9 +94,9 @@ const NewProjectWizard: React.FC<NewProjectWizardProps> = ({ user, onProjectCrea
   };
 
   return (
-    <div className="p-4 lg:p-8 max-w-4xl mx-auto min-h-screen flex flex-col justify-center pt-16 lg:pt-0">
+    <div className="p-4 lg:p-8 max-w-4xl mx-auto w-full h-full overflow-y-auto flex flex-col justify-start lg:justify-center pt-4 lg:pt-8">
       <div className="mb-6 lg:mb-10">
-        <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white mb-4 pl-12 lg:pl-0">Start New Project</h2>
+        <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white mb-4">Start New Project</h2>
         {/* Progress Bar */}
         <div className="flex items-center gap-2 lg:gap-4">
           {steps.map((s) => (

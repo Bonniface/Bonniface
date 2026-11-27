@@ -26,6 +26,7 @@ interface InvoicesPageProps {
   paymentMethods?: PaymentMethod[];
   onNavigate?: (view: ViewState) => void;
   onInvoicePaid?: (invoiceId: string, projectId: string) => void;
+  focusedInvoice?: { id: string; nonce: number } | null;
 }
 
 const PayInvoiceButton = ({
@@ -102,9 +103,10 @@ const InvoicesPage: React.FC<InvoicesPageProps> = ({
   paymentMethods = [],
   onNavigate,
   onInvoicePaid,
+  focusedInvoice,
 }) => {
   const isAdmin = user.role === UserRole.ADMIN;
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(focusedInvoice?.id || '');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Paid' | 'Pending' | 'Overdue'>('ALL');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
@@ -116,6 +118,13 @@ const InvoicesPage: React.FC<InvoicesPageProps> = ({
   );
   const [txReference, setTxReference] = useState('');
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+
+  React.useEffect(() => {
+    if (focusedInvoice?.id) {
+      setSearchQuery(focusedInvoice.id);
+      setStatusFilter('ALL');
+    }
+  }, [focusedInvoice]);
 
   const filteredInvoices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -208,7 +217,7 @@ const InvoicesPage: React.FC<InvoicesPageProps> = ({
   };
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto h-screen overflow-y-auto pt-16 lg:pt-8">
+    <div className="p-4 lg:p-8 max-w-7xl mx-auto w-full h-full overflow-y-auto pt-4 lg:pt-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">

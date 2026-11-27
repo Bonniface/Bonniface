@@ -40,6 +40,13 @@ import {
   sendEmailNotification,
   verifyResendWebhookSignature,
 } from './src/lib/notifications.ts';
+import {
+  buildProjectSummaryDigestData,
+  runScheduledDailyProjectDigests,
+  sanitizeEmailList,
+  saveProjectDigestConfig,
+  sendProjectSummaryDigest,
+} from './src/lib/projectSummaryDigest.ts';
 import { renderContactInquiryEmail } from './src/emails/EmailTemplates.tsx';
 
 const PORT = 3000;
@@ -93,6 +100,7 @@ function serializeDbUser(dbUser: NonNullable<AuthRequest['dbUser']>) {
       dbUser.avatarUrl || `https://picsum.photos/seed/${dbUser.uid}/200/200`,
     displayCurrency: dbUser.displayCurrency || 'USD',
     bio: dbUser.bio || '',
+    dailyDigestOptIn: dbUser.dailyDigestOptIn !== false,
   };
 }
 
@@ -353,6 +361,7 @@ async function startServer() {
         fullName?: string;
         displayCurrency?: string;
         bio?: string;
+        dailyDigestOptIn?: boolean;
       } = {};
       if (typeof body.fullName === 'string' && body.fullName.trim()) {
         updates.fullName = body.fullName.trim().slice(0, 120);
@@ -364,6 +373,9 @@ async function startServer() {
       }
       if (typeof body.bio === 'string') {
         updates.bio = body.bio.trim().slice(0, 2000);
+      }
+      if (typeof body.dailyDigestOptIn === 'boolean') {
+        updates.dailyDigestOptIn = body.dailyDigestOptIn;
       }
 
       const updated = await updateUserByUid(req.dbUser!.uid, updates);
@@ -670,6 +682,139 @@ async function startServer() {
     } catch (error) {
       console.error('POST /api/phases/:phaseId/files error:', error);
       res.status(500).json({ error: 'Failed to attach file.' });
+    }
+  });
+
+  // --- PROJECT SUMMARY DAILY DIGEST (REACT EMAIL + RESEND) ---
+
+  app.get('/api/projects/:id/digest', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const projectId = paramStr(req.params.id);
+      const isAdmin = req.dbUser!.role === 'ADMIN';
+      const access = await assertProjectAccess(projectId, req.dbUser!.uid, isAdmin);
+      if (access === 'not_found') {
+        return res.status(404).json({ error: 'Project not found.' });
+      }
+      if (access === 'forbidden') {
+        return res.status(403).json({ error: 'Forbidden.' });
+      }
+
+      const digest = await buildProjectSummaryDigestData(projectId);
+      if (!digest) {
+        return res.status(404).json({ error: 'Project not found.' });
+      }
+      res.json(digest);
+    } catch (error) {
+      console.error('GET /api/projects/:id/digest error:', error);
+      res.status(500).json({ error: 'Failed to load project summary digest.' });
+    }
+  });
+
+  app.put('/api/projects/:id/digest', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const projectId = paramStr(req.params.id);
+      const isAdmin = req.dbUser!.role === 'ADMIN';
+      const access = await assertProjectAccess(projectId, req.dbUser!.uid, isAdmin);
+      if (access === 'not_found') {
+        return res.status(404).json({ error: 'Project not found.' });
+      }
+      if (access === 'forbidden') {
+        return res.status(403).json({ error: 'Forbidden.' });
+      }
+
+      const body = req.body || {};
+      const enabled = typeof body.enabled === 'boolean' ? body.enabled : undefined;
+      const sendHourUtc =
+        body.sendHourUtc !== undefined ? Number(body.sendHourUtc) : undefined;
+      if (
+        sendHourUtc !== undefined &&
+        (!Number.isInteger(sendHourUtc) || sendHourUtc < 0 || sendHourUtc > 23)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'sendHourUtc must be an integer between 0 and 23.' });
+      }
+
+      const rawEmails = Array.isArray(body.stakeholderEmails)
+        ? body.stakeholderEmails
+        : typeof body.stakeholderEmails === 'string'
+        ? body.stakeholderEmails.split(',')
+        : undefined;
+
+      if (rawEmails) {
+        for (const item of rawEmails) {
+          const trimmed = String(item || '').trim();
+          if (trimmed && !EMAIL_REGEX.test(trimmed)) {
+            return res
+              .status(400)
+              .json({ error: `Invalid stakeholder email: ${trimmed}` });
+          }
+        }
+      }
+
+      await saveProjectDigestConfig(projectId, {
+        enabled,
+        sendHourUtc,
+        stakeholderEmails: rawEmails ? sanitizeEmailList(rawEmails) : undefined,
+      });
+
+      const refreshed = await buildProjectSummaryDigestData(projectId);
+      res.json(refreshed);
+    } catch (error) {
+      console.error('PUT /api/projects/:id/digest error:', error);
+      res.status(500).json({ error: 'Failed to update digest settings.' });
+    }
+  });
+
+  app.post('/api/projects/:id/digest/send', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const projectId = paramStr(req.params.id);
+      const isAdmin = req.dbUser!.role === 'ADMIN';
+      const access = await assertProjectAccess(projectId, req.dbUser!.uid, isAdmin);
+      if (access === 'not_found') {
+        return res.status(404).json({ error: 'Project not found.' });
+      }
+      if (access === 'forbidden') {
+        return res.status(403).json({ error: 'Forbidden.' });
+      }
+
+      const requestedRecipients = Array.isArray(req.body?.recipients)
+        ? sanitizeEmailList(req.body.recipients)
+        : undefined;
+
+      // Restrict custom arbitrary recipients to Admin; clients send only to saved stakeholders or themselves
+      const recipientsOverride = isAdmin
+        ? requestedRecipients
+        : requestedRecipients?.filter(
+            (email) => email === req.dbUser!.email.trim().toLowerCase()
+          );
+
+      const result = await sendProjectSummaryDigest(projectId, {
+        recipientsOverride:
+          recipientsOverride && recipientsOverride.length > 0
+            ? recipientsOverride
+            : undefined,
+      });
+
+      res.json(result);
+    } catch (error: any) {
+      console.error('POST /api/projects/:id/digest/send error:', error);
+      res.status(500).json({
+        error: error?.message || 'Failed to send project summary digest.',
+      });
+    }
+  });
+
+  app.post('/api/digests/run-daily', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      if (req.dbUser!.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Forbidden: Admin access required.' });
+      }
+      const outcome = await runScheduledDailyProjectDigests();
+      res.json(outcome);
+    } catch (error) {
+      console.error('POST /api/digests/run-daily error:', error);
+      res.status(500).json({ error: 'Failed to execute daily digests.' });
     }
   });
 
@@ -1038,6 +1183,20 @@ ${userContextSummary}`;
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Bonniface Portal server listening on http://0.0.0.0:${PORT}`);
   });
+
+  // Periodic daily project summary digest scheduler (every 15 minutes when email provider is configured)
+  const DIGEST_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+  setInterval(() => {
+    if (
+      process.env.RESEND_API_KEY?.trim() ||
+      process.env.BREVO_API_KEY?.trim() ||
+      process.env.SENDGRID_API_KEY?.trim()
+    ) {
+      runScheduledDailyProjectDigests().catch((err) => {
+        console.warn('Background daily digest scheduler warning:', err);
+      });
+    }
+  }, DIGEST_CHECK_INTERVAL_MS);
 }
 
 startServer().catch((err) => {

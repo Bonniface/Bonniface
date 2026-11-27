@@ -190,6 +190,7 @@ export const fetchCurrentUser = async (): Promise<User | null> => {
         (u.role === UserRole.ADMIN
           ? boniAvatar
           : `https://picsum.photos/seed/${u.id}/200/200`),
+      dailyDigestOptIn: u.dailyDigestOptIn !== false,
     };
   } catch (err) {
     console.error('fetchCurrentUser error:', err);
@@ -199,7 +200,13 @@ export const fetchCurrentUser = async (): Promise<User | null> => {
 
 export const updateUserProfile = async (
   _userId: string,
-  updates: { full_name?: string; fullName?: string; displayCurrency?: string; bio?: string }
+  updates: {
+    full_name?: string;
+    fullName?: string;
+    displayCurrency?: string;
+    bio?: string;
+    dailyDigestOptIn?: boolean;
+  }
 ): Promise<boolean> => {
   try {
     await apiFetch('/api/me', {
@@ -528,5 +535,114 @@ export const sendAIChatMessage = async (payload: {
   return apiFetch('/api/ai/chat', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+};
+
+// --- PROJECT SUMMARY DAILY DIGEST ---
+
+export interface ProjectDigestResponse {
+  config: {
+    projectId: string;
+    enabled: boolean;
+    stakeholderEmails: string[];
+    sendHourUtc: number;
+    lastSentDate: string | null;
+    lastSentAt: string | null;
+  };
+  resolvedStakeholders: string[];
+  summary: {
+    projectId: string;
+    projectTitle: string;
+    clientName: string;
+    serviceType: string;
+    projectStatus: string;
+    deadline: string;
+    budget: number;
+    progressPercent: number;
+    completedPhasesCount: number;
+    totalPhasesCount: number;
+    digestDateLabel: string;
+    windowLabel: string;
+    recentActivity: Array<{
+      id: string;
+      category: 'update' | 'upload' | 'message';
+      title: string;
+      detail: string;
+      actor: string;
+      timestampLabel: string;
+    }>;
+    pendingTasks: Array<{
+      id: string;
+      title: string;
+      description: string;
+      status: 'Pending' | 'In Progress';
+      dueDate?: string;
+    }>;
+    pendingInvoices: Array<{
+      id: string;
+      amount: number;
+      status: string;
+      dueDate: string;
+    }>;
+    portalUrl: string;
+  };
+  recentDeliveries: Array<{
+    id: number;
+    recipientEmail: string;
+    subject: string;
+    provider: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
+export interface SendProjectDigestResponse {
+  sentCount: number;
+  failedCount: number;
+  recipients: string[];
+  provider: string;
+  configuredProviderAvailable: boolean;
+  subject: string;
+  lastSentDate: string;
+  lastSentAt: string;
+}
+
+export const fetchProjectDigest = async (
+  projectId: string
+): Promise<ProjectDigestResponse> => {
+  return apiFetch(`/api/projects/${encodeURIComponent(projectId)}/digest`);
+};
+
+export const updateProjectDigestConfig = async (
+  projectId: string,
+  payload: {
+    enabled?: boolean;
+    stakeholderEmails?: string[];
+    sendHourUtc?: number;
+  }
+): Promise<ProjectDigestResponse> => {
+  return apiFetch(`/api/projects/${encodeURIComponent(projectId)}/digest`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+};
+
+export const sendProjectDigestNow = async (
+  projectId: string,
+  recipients?: string[]
+): Promise<SendProjectDigestResponse> => {
+  return apiFetch(`/api/projects/${encodeURIComponent(projectId)}/digest/send`, {
+    method: 'POST',
+    body: JSON.stringify(recipients ? { recipients } : {}),
+  });
+};
+
+export const runAllDailyDigests = async (): Promise<{
+  checkedProjects: number;
+  dispatchedProjects: number;
+  totalEmailsSent: number;
+}> => {
+  return apiFetch('/api/digests/run-daily', {
+    method: 'POST',
   });
 };

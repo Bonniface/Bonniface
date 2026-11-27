@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNA Sequences as NLP — Cassava Enhancer Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: #0b1120;
+      --panel-alt: #0d1426;
+      --code-bg: #060a12;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.65;
+    }
+    .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 9, 14, 0.95);
+      backdrop-filter: blur(8px);
+    }
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .nav-links { display: flex; gap: 20px; font-size: 12px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--cyan); }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 40px 24px 64px;
+    }
+    .eyebrow {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.12; margin: 10px 0 14px; }
+    h2 { font-size: 24px; margin: 8px 0 0; }
+    h3 { font-size: 17px; margin: 0 0 8px; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      align-items: start;
+      margin-bottom: 48px;
+    }
+    @media (max-width: 900px) {
+      .hero-grid, .split-cell, .cards-3, .cards-2 { grid-template-columns: 1fr !important; }
+      .nav-links { display: none; }
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-top: 24px;
+    }
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi { padding: 14px 16px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .kpi-val { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .figure-box { border: 1px solid var(--border); background: var(--panel); }
+    .figure-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .figure-img-wrap { background: #ffffff; padding: 14px; }
+    .figure-img-wrap img { width: 100%; height: auto; display: block; }
+    .figure-caption { padding: 14px; font-size: 13px; color: #cbd5e1; border-top: 1px solid var(--border); }
+    section { margin-top: 56px; }
+    .section-head { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 22px; }
+    .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .cards-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .card { border: 1px solid var(--border); background: var(--panel); padding: 20px; }
+    .split-cell {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-bottom: 18px;
+    }
+    .cell-explain { padding: 22px; background: var(--panel-alt); border-right: 1px solid var(--border); }
+    .cell-code-wrap { background: var(--code-bg); min-width: 0; }
+    .cell-bar {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      color: #e2e8f0;
+    }
+    .stdout {
+      border-top: 1px solid var(--border);
+      background: #04070d;
+      padding: 12px 16px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: #6ee7b7;
+      white-space: pre-wrap;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--code-bg); color: var(--muted); }
+    .highlight-row { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }
+    .btn {
+      display: inline-block;
+      padding: 7px 13px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-primary { background: var(--cyan); color: #041018; border-color: var(--cyan); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-inner">
+      <div class="mono" style="font-size:12px;color:#cbd5e1;">DNA SEQUENCES AS NLP · CASSAVA GENOMICS</div>
+      <nav class="nav-links mono">
+        <a href="#biology">01 Biology</a>
+        <a href="#eda">02 EDA &amp; Split</a>
+        <a href="#cnn">03 1D CNN</a>
+        <a href="#agront">04 AgroNT</a>
+        <a href="#notebook">05 Full Code</a>
+      </nav>
+      <a class="btn btn-primary" href="https://colab.research.google.com/github/Bonniface/DNA-sequences-performs-as-natural-language-processing-by-exploiting-deep-learning-algorithm/blob/main/StarterNotebook.ipynb" target="_blank" rel="noopener noreferrer">Open Colab</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">COMPUTATIONAL GENOMICS · MANIHOT ESCULENTA · JAX / FLAX</div>
+        <h1>Decoding DNA Sequences as Natural Language to Find Crop Gene Enhancers</h1>
+        <p style="color:#cbd5e1;font-size:16px;">
+          This research notebook treats 1,000-base-pair stretches of cassava DNA (<span class="mono" style="color:#67e8f9;">A, C, G, T</span>) like text sequences—comparing a custom JAX/Flax 1D Convolutional Neural Network against InstaDeep&apos;s pre-trained <strong style="color:#fff;">AgroNT</strong> genomic language model to identify drought-related gene enhancers on held-out chromosomes.
+        </p>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="eyebrow" style="color:#94a3b8;">Samples</div>
+            <div class="kpi-val">13,225</div>
+          </div>
+          <div class="kpi">
+            <div class="eyebrow" style="color:#94a3b8;">Chr Split</div>
+            <div class="kpi-val" style="color:var(--cyan);">9 / 3</div>
+          </div>
+          <div class="kpi">
+            <div class="eyebrow" style="color:#94a3b8;">1D CNN</div>
+            <div class="kpi-val">58.9%</div>
+          </div>
+          <div class="kpi">
+            <div class="eyebrow" style="color:#94a3b8;">AgroNT + MLP</div>
+            <div class="kpi-val" style="color:var(--emerald);">70%+</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="figure-box">
+        <div class="figure-head mono">
+          <span>FIG 01 · ENHANCER TRANSCRIPTION LOOPING</span>
+          <span style="color:var(--cyan);">BIOLOGY</span>
+        </div>
+        <div class="figure-img-wrap">
+          <img src="/assets/aistudio/dna_17a12268.png" alt="Enhancer sequence, Activator protein, Mediator, Promoter sequence, and RNA polymerase chromatin looping diagram" />
+        </div>
+        <div class="figure-caption">
+          Even when an <strong>Enhancer sequence</strong> sits far upstream from a gene, chromatin bends into a loop so an <strong>Activator protein</strong> and <strong>Mediator</strong> complex recruit <strong>RNA polymerase</strong> to amplify transcription.
+        </div>
+      </div>
+    </div>
+
+    <section id="biology">
+      <div class="section-head">
+        <div class="eyebrow">01 / MOTIVATION &amp; PROBLEM DEFINITION</div>
+        <h2>Why Cassava Drought Tolerance Depends on Enhancers</h2>
+      </div>
+      <div class="cards-3">
+        <div class="card">
+          <div class="eyebrow" style="color:var(--emerald);">GHANA FOOD SECURITY</div>
+          <div class="kpi-val">22% AGDP</div>
+          <p style="font-size:14px;color:#cbd5e1;">Cassava (<em>Manihot esculenta</em>) provides 30% of average daily calories and 152 kg per-capita consumption in Ghana (Acheampong et al., 2021).</p>
+        </div>
+        <div class="card">
+          <div class="eyebrow">CLIMATE RESILIENCE</div>
+          <div class="kpi-val">Orphan Crop</div>
+          <p style="font-size:14px;color:#cbd5e1;">Despite exceptional drought tolerance (Yaqoob et al., 2023), cassava receives less genomic research than rice or maize.</p>
+        </div>
+        <div class="card">
+          <div class="eyebrow" style="color:var(--amber);">LABEL RULE</div>
+          <div class="kpi-val">&gt;50% Core 200 bp</div>
+          <p style="font-size:14px;color:#cbd5e1;">Each 1,000 bp input sequence is labeled <strong>1</strong> if its middle 200 bp overlaps an enhancer by more than 50%; otherwise <strong>0</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="eda">
+      <div class="section-head">
+        <div class="eyebrow">02 / EXPLORATORY DATA ANALYSIS</div>
+        <h2>Class Balance &amp; Base-Pair Distribution Across Chromosomes</h2>
+      </div>
+      <div class="cards-2">
+        <div class="figure-box">
+          <div class="figure-head mono"><span>FIG 02 · TARGET BALANCE ACROSS 12 CHROMOSOMES</span></div>
+          <div class="figure-img-wrap">
+            <img src="/assets/dna/notebook_fig_2.png" alt="Distribution of targets over chromosomes for train set" />
+          </div>
+          <div class="figure-caption">6,761 Negative (0) and 6,464 Positive (1) samples—evenly balanced across Chromosomes 01–17 (~50% baseline).</div>
+        </div>
+        <div class="figure-box">
+          <div class="figure-head mono"><span>FIG 03 · NUCLEOTIDE COMPOSITION (13.2M BASES)</span></div>
+          <div class="figure-img-wrap">
+            <img src="/assets/dna/notebook_fig_3.png" alt="Base pair frequencies T A G C" />
+          </div>
+          <div class="figure-caption">Cassava sequences are ~71% A/T-rich and ~29% G/C, with zero missing or ambiguous characters.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cnn">
+      <div class="section-head">
+        <div class="eyebrow">03 / BASELINE 1D CNN RESULTS (JAX / FLAX)</div>
+        <h2>Peaking at 58.9% Before Overfitting on Raw Sequences</h2>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Epoch</th><th>Train Loss</th><th>Valid Loss</th><th>Valid Accuracy</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Epoch 0</td><td>0.693</td><td>0.687</td><td>57.96%</td><td>Initial feature learning</td></tr>
+          <tr class="highlight-row"><td>Epoch 1</td><td>0.681</td><td>0.677</td><td>58.92%</td><td>Peak Validation Accuracy</td></tr>
+          <tr class="highlight-row"><td>Epoch 2</td><td>0.671</td><td>0.675</td><td>58.85%</td><td>Best Validation Loss Checkpoint</td></tr>
+          <tr><td>Epoch 3</td><td>0.659</td><td>0.678</td><td>56.96%</td><td>Validation starts drifting</td></tr>
+          <tr><td>Epoch 4</td><td>0.644</td><td>0.695</td><td>54.99%</td><td>Overfitting begins</td></tr>
+          <tr><td>Epoch 9</td><td>0.507</td><td>0.797</td><td>55.13%</td><td>Train memorizing sequences</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="agront">
+      <div class="section-head">
+        <div class="eyebrow">04 / TRANSFER LEARNING BREAKTHROUGH</div>
+        <h2>Surpassing 70% Accuracy with InstaDeep&apos;s AgroNT Embeddings</h2>
+      </div>
+      <div class="card">
+        <p style="margin:0;color:#cbd5e1;">
+          Instead of training convolutions from scratch on 10,328 raw nucleotide strings, loading pre-computed mean-pooled embeddings from InstaDeep&apos;s plant DNA foundation model (<strong>AgroNT</strong>) immediately reveals cluster separation in 2D PCA and lets a lightweight 2-layer Flax MLP (<span class="mono">Dense(64)+GELU</span>) surpass <strong style="color:var(--emerald);">70%+ validation accuracy</strong> on completely held-out chromosomes.
+        </p>
+      </div>
+    </section>
+
+    <section id="notebook">
+      <div class="section-head">
+        <div class="eyebrow">05 / FULL PYTHON NOTEBOOK CODE &amp; WALKTHROUGH</div>
+        <h2>Complete Pipeline from Raw CSV to Zindi Submission</h2>
+      </div>
+
+      <div class="split-cell">
+        <div class="cell-explain">
+          <div class="eyebrow">CELL 01 · IMPORTS &amp; DATA</div>
+          <h3>Loading Train &amp; Test Chromosomes</h3>
+          <p style="font-size:13.5px;color:#cbd5e1;">Imports JAX, Flax, Optax, and tf.data, clones the project dataset repository, and loads the 13,225-row training table.</p>
+        </div>
+        <div class="cell-code-wrap">
+          <div class="cell-bar mono"><span>python</span><span>Step 1</span></div>
+          <pre>import pandas as pd, numpy as np, jax, jax.numpy as jnp
+import flax.linen as nn, optax, tensorflow as tf
+
+!git clone https://github.com/Bonniface/DNA-sequences-performs-as-natural-language-processing-by-exploiting-deep-learning-algorithm
+data_df = pd.read_csv("./dataset/Data/Train.csv")
+test_df = pd.read_csv("./dataset/Data/Test.csv")</pre>
+        </div>
+      </div>
+
+      <div class="split-cell">
+        <div class="cell-explain">
+          <div class="eyebrow">CELL 02 · TOKENIZATION &amp; SPLIT</div>
+          <h3>Integer Vocabulary &amp; Leakage-Free Split</h3>
+          <p style="font-size:13.5px;color:#cbd5e1;">Maps A→0, C→1, G→2, T→3 and splits strictly by unique chromosome (9 train vs 3 validation chromosomes).</p>
+        </div>
+        <div class="cell-code-wrap">
+          <div class="cell-bar mono"><span>python</span><span>Step 2</span></div>
+          <pre>s2i = {'A': 0, 'C': 1, 'G': 2, 'T': 3}
+data_df['seq_ids'] = data_df['Sequence'].map(lambda x: np.asarray([s2i[z] for z in x]).astype(int))
+test_df['seq_ids'] = test_df['Sequence'].map(lambda x: np.asarray([s2i[z] for z in x]).astype(int))
+
+from sklearn.model_selection import train_test_split
+train_chromo, valid_chromo = train_test_split(data_df['Chromosome'].unique(), test_size=0.2, random_state=42)
+train_df = data_df[data_df['Chromosome'].isin(train_chromo)]
+valid_df = data_df[data_df['Chromosome'].isin(valid_chromo)]</pre>
+          <div class="stdout">((10328, 6), (2897, 6))</div>
+        </div>
+      </div>
+
+      <div class="split-cell">
+        <div class="cell-explain">
+          <div class="eyebrow">CELL 03 · 1D CNN IN FLAX</div>
+          <h3>Baseline Convolutional Sequence Encoder</h3>
+          <p style="font-size:13.5px;color:#cbd5e1;">3 strided 1D convolutional layers (kernel=11, stride=2, SiLU) scan motifs before a GELU classification head.</p>
+        </div>
+        <div class="cell-code-wrap">
+          <div class="cell-bar mono"><span>python</span><span>Step 3</span></div>
+          <pre>class ConvModel(nn.Module):
+    dim: int = 128; vocab_size: int = 4; out_size: int = 2
+    stride: int = 2; kernel_size: int = 11; n_filters = 64
+
+    @nn.compact
+    def __call__(self, x):
+        x = nn.Embed(self.vocab_size, self.dim)(x)
+        x = nn.Sequential([
+            nn.Conv(self.n_filters, (self.kernel_size,), (self.stride,)), jax.nn.silu,
+            nn.Conv(self.n_filters, (self.kernel_size,), (self.stride,)), jax.nn.silu,
+            nn.Conv(self.n_filters, (self.kernel_size,), (self.stride,)), jax.nn.silu,
+        ])(x)
+        x = x.reshape((x.shape[0], -1))
+        return nn.Sequential([nn.Dense(self.dim), jax.nn.gelu, nn.Dense(self.dim), jax.nn.gelu, nn.Dense(self.out_size)])(x)</pre>
+          <div class="stdout">Validation accuracy: 58.9%</div>
+        </div>
+      </div>
+
+      <div class="split-cell">
+        <div class="cell-explain">
+          <div class="eyebrow">CELL 04 · AGRONT + MLP + EXPORT</div>
+          <h3>Foundation Model Embeddings &amp; Final Predictions</h3>
+          <p style="font-size:13.5px;color:#cbd5e1;">Loads AgroNT embeddings, inspects separation with 2D PCA, trains a 2-layer MLP (70%+), and generates Submission.csv.</p>
+        </div>
+        <div class="cell-code-wrap">
+          <div class="cell-bar mono"><span>python</span><span>Step 4</span></div>
+          <pre>embeds = np.load("Train_embeddings.npy")
+test_embed = np.load("Test_embeddings.npy")
+train_embed = embeds[data_df['Chromosome'].isin(train_chromo)]
+valid_embed = embeds[data_df['Chromosome'].isin(valid_chromo)]
+
+class Model(nn.Module):
+    dim: int = 128; out_size: int = 2
+    @nn.compact
+    def __call__(self, x):
+        return nn.Sequential([nn.Dense(self.dim), jax.nn.gelu, nn.Dense(self.dim), jax.nn.gelu, nn.Dense(self.out_size)])(x)
+
+sub_df = test_df[['ID']].copy()
+sub_df['Target'] = test_preds
+sub_df.to_csv('Submission.csv', index=False)</pre>
+          <div class="stdout">Validation accuracy: &gt;70.0% · Exported Submission.csv</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

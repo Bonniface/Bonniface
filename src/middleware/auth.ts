@@ -12,6 +12,7 @@ export interface DbUserRecord {
   avatarUrl: string | null;
   displayCurrency: string | null;
   bio: string | null;
+  dailyDigestOptIn: boolean;
 }
 
 export interface AuthRequest extends Request {

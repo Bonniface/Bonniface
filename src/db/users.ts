@@ -80,7 +80,12 @@ export async function getUserByUid(uid: string) {
 
 export async function updateUserByUid(
   uid: string,
-  updates: { fullName?: string; displayCurrency?: string; bio?: string }
+  updates: {
+    fullName?: string;
+    displayCurrency?: string;
+    bio?: string;
+    dailyDigestOptIn?: boolean;
+  }
 ) {
   try {
     const payload: Partial<typeof users.$inferInsert> = {};
@@ -89,6 +94,9 @@ export async function updateUserByUid(
       payload.displayCurrency = updates.displayCurrency;
     }
     if (updates.bio !== undefined) payload.bio = updates.bio;
+    if (updates.dailyDigestOptIn !== undefined) {
+      payload.dailyDigestOptIn = updates.dailyDigestOptIn;
+    }
 
     const rows = await db
       .update(users)

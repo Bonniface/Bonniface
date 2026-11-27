@@ -19,10 +19,10 @@ const SERVICE_OPTIONS = [
 ];
 
 const BUDGET_OPTIONS = [
-  '$1,500 - $3,000',
-  '$3,000 - $7,500',
-  '$7,500 - $15,000',
-  '$15,000+',
+  '$250 - $600',
+  '$600 - $1,500',
+  '$1,500 - $3,500',
+  '$3,500+',
 ];
 
 export const ContactModal: React.FC<ContactModalProps> = ({

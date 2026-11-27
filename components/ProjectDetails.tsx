@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Project, ProjectStatus, UserRole, ProjectPhase, ProjectFile, User } from '../types';
+import { Project, ProjectStatus, UserRole, ProjectPhase, ProjectFile, User, ChatSession } from '../types';
 import { ArrowLeft, CheckCircle2, Circle, Clock, FileText, Download, Upload, Calendar, Loader2, Save, Plus, Trash2, GripVertical, X, Cloud, Image as ImageIcon, FileSpreadsheet, ChevronDown, Check } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
 
@@ -7,11 +7,16 @@ const ReorderGroup = Reorder.Group as React.ComponentType<any>;
 import * as api from '../lib/api';
 import { Footer } from './Footer';
 import ProjectGanttChart from './ProjectGanttChart';
+import ProjectTimelineVisualization from './ProjectTimelineVisualization';
+import ProjectActivityFeed, { ProjectActivityEvent } from './ProjectActivityFeed';
+import ProjectSummaryDigestCard from './ProjectSummaryDigestCard';
 import { exportProjectAsCSV, exportProjectAsPDF } from '../lib/exportProject';
 
 interface ProjectDetailsProps {
   project: Project;
   currentUser: User;
+  chatSessions?: ChatSession[];
+  onOpenMessages?: () => void;
   onBack: () => void;
 }
 
@@ -281,7 +286,13 @@ const PhaseItem: React.FC<PhaseItemProps> = ({
     );
 };
 
-const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, onBack }) => {
+const ProjectDetails: React.FC<ProjectDetailsProps> = ({
+  project,
+  currentUser,
+  chatSessions = [],
+  onOpenMessages,
+  onBack,
+}) => {
   const [currentProject, setCurrentProject] = useState<Project>(project);
   const [activePhaseId, setActivePhaseId] = useState<string | null>(null);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
@@ -290,11 +301,27 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
   const [isEditing, setIsEditing] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [exportFeedback, setExportFeedback] = useState<'pdf' | 'csv' | null>(null);
+  const [liveActivityEvents, setLiveActivityEvents] = useState<ProjectActivityEvent[]>([]);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCurrentProject(project);
+    setLiveActivityEvents([]);
   }, [project]);
+
+  const recordActivity = (
+    event: Omit<ProjectActivityEvent, 'timestampIso' | 'displayTime'>
+  ) => {
+    const nowIso = new Date().toISOString();
+    setLiveActivityEvents((prev) => [
+      {
+        ...event,
+        timestampIso: nowIso,
+        displayTime: 'Just now',
+      },
+      ...prev,
+    ]);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -380,6 +407,9 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
 
           // Update Project State with all new files
           if (newFiles.length > 0) {
+            const targetPhase = currentProject.phases?.find((p) => p.id === activePhaseId);
+            const targetTitle = targetPhase?.title || 'Project Phase';
+
             setCurrentProject(prev => {
                 const updatedPhases = prev.phases?.map(phase => {
                     if (phase.id === activePhaseId) {
@@ -391,6 +421,17 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                     return phase;
                 });
                 return { ...prev, phases: updatedPhases };
+            });
+
+            newFiles.forEach((uploaded) => {
+              recordActivity({
+                id: `file-${uploaded.id}`,
+                category: 'upload',
+                title: `Uploaded ${uploaded.name}`,
+                detail: `Added deliverable to "${targetTitle}"`,
+                actor: currentUser.name,
+                phaseId: activePhaseId,
+              });
             });
           }
 
@@ -425,6 +466,10 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
   };
 
   const handlePhaseUpdate = async (phaseId: string, field: keyof ProjectPhase, value: any) => {
+    const existingPhase = currentProject.phases?.find((p) => p.id === phaseId);
+    const phaseLabel =
+      field === 'title' ? String(value || 'Untitled Phase') : existingPhase?.title || 'Project Phase';
+
     setCurrentProject(prev => {
       const updatedPhases = prev.phases?.map(p => {
         if (p.id === phaseId) {
@@ -435,6 +480,26 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
       return { ...prev, phases: updatedPhases };
     });
 
+    if (field === 'status') {
+      recordActivity({
+        id: `upd-${phaseId}-${Date.now()}`,
+        category: 'update',
+        title: value === 'Completed' ? `Milestone completed: ${phaseLabel}` : `Phase updated: ${phaseLabel}`,
+        detail: `Status changed from "${existingPhase?.status || 'Pending'}" to "${value}".`,
+        actor: currentUser.name,
+        phaseId,
+      });
+    } else if (field === 'title' || field === 'description') {
+      recordActivity({
+        id: `upd-${phaseId}-${Date.now()}`,
+        category: 'update',
+        title: `Updated ${phaseLabel}`,
+        detail: `Modified phase ${field}.`,
+        actor: currentUser.name,
+        phaseId,
+      });
+    }
+
     await api.updateProjectPhase(phaseId, { [field]: value });
   };
 
@@ -443,6 +508,13 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
           ...prev,
           phases: newPhases
       }));
+      recordActivity({
+        id: `reorder-${Date.now()}`,
+        category: 'update',
+        title: 'Reordered project phases',
+        detail: `Updated milestone sequence across ${newPhases.length} phases.`,
+        actor: currentUser.name,
+      });
       api.reorderProjectPhases(currentProject.id, newPhases.map(p => p.id));
   };
 
@@ -461,22 +533,41 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
       phases: [...(prev.phases || []), newPhase]
     }));
 
+    recordActivity({
+      id: `add-${newPhase.id}`,
+      category: 'update',
+      title: `Added phase: ${newPhase.title}`,
+      detail: 'Created a new milestone in the project roadmap.',
+      actor: currentUser.name,
+      phaseId: newPhase.id,
+    });
+
     await api.createProjectPhase(newPhase, currentProject.id);
   };
 
   const handleDeletePhase = async (phaseId: string) => {
+    const targetPhase = currentProject.phases?.find((p) => p.id === phaseId);
+
     setCurrentProject(prev => ({
         ...prev,
         phases: prev.phases?.filter(p => p.id !== phaseId)
     }));
 
+    recordActivity({
+      id: `del-${phaseId}-${Date.now()}`,
+      category: 'update',
+      title: `Removed phase: ${targetPhase?.title || 'Project Phase'}`,
+      detail: 'Phase removed from the project roadmap.',
+      actor: currentUser.name,
+    });
+
     await api.deleteProjectPhase(phaseId);
   };
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-slate-50 dark:bg-navy-950 transition-colors">
+    <div className="flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-navy-950 transition-colors">
       
-      <div className="flex-1 overflow-y-auto p-4 lg:p-8 pt-16 lg:pt-8 flex flex-col">
+      <div className="flex-1 overflow-y-auto p-4 lg:p-8 pt-4 lg:pt-8 flex flex-col">
         <div className="max-w-7xl mx-auto w-full flex-1">
             <div className="mb-8">
                 <button 
@@ -598,6 +689,13 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                 </div>
             </div>
 
+            <ProjectTimelineVisualization
+                project={currentProject}
+                phases={currentProject.phases || []}
+                selectedPhaseId={selectedPhaseId}
+                onSelectPhase={handleSelectPhaseFromGantt}
+            />
+
             <ProjectGanttChart
                 project={currentProject}
                 phases={currentProject.phases || []}
@@ -689,6 +787,20 @@ const ProjectDetails: React.FC<ProjectDetailsProps> = ({ project, currentUser, o
                     <h3 className="font-bold text-lg mb-2">Project Files</h3>
                     <p className="text-blue-100 text-sm mb-4">Access all deliverables and contracts in one place.</p>
                 </div>
+
+                <ProjectSummaryDigestCard
+                    project={currentProject}
+                    currentUser={currentUser}
+                />
+
+                <ProjectActivityFeed
+                    project={currentProject}
+                    currentUser={currentUser}
+                    chatSessions={chatSessions}
+                    liveEvents={liveActivityEvents}
+                    onSelectPhase={handleSelectPhaseFromGantt}
+                    onOpenMessages={onOpenMessages}
+                />
                 </div>
             </div>
         </div>
